@@ -8,7 +8,7 @@ export function LookupResultCard({ result, isDemoMode }: { result: PlateLookupRe
     "not-found": { icon: <CircleHelp/>, className: "result-neutral" },
     invalid: { icon: <XCircle/>, className: "result-warn" }
   }[result.status];
-  return <section className={\`result-card \${styles.className}\`}>
+  return <section className={`result-card ${styles.className}`}>
     <div className="result-top">{styles.icon}<span>{result.label}</span>{isDemoMode && <small>展示資料</small>}</div>
     <strong className="result-plate">{result.normalizedPlate || "—"}</strong>
     <p>{result.message}</p>
