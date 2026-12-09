@@ -1,0 +1,42 @@
+import { describe, expect, it } from "vitest";
+import { lookupPlate, parseRosterCsv } from "./csv-roster";
+import { normalizePlate, isPlausibleTaiwanPlate } from "./plate";
+
+describe("CSV 月租名單", () => {
+  const csv = "\uFEFF編號位置,姓名,車號,啟始日期,結束日期,啟用\r\nA-01,\"王,小明\",ABC-1234,20200101,20991231,1\r\nB-02,李先生,DEF5678,20200101,20200131,1\r\nC-03,陳小姐,GHI9012,20200101,20991231,0";
+
+  it("讀取 UTF-8 BOM、含逗號引號欄位與 YYYYMMDD 日期", () => {
+    const result = parseRosterCsv(csv, "fixture.csv");
+    expect(result.totalRows).toBe(3);
+    expect(result.validCount).toBe(3);
+    expect(result.records[0].plate).toBe("ABC1234");
+    expect(result.records[0].name).toBe("王,小明");
+    expect(result.records[0].startDate).toBe("2020-01-01");
+    expect(result.records[0].spaceNumber).toBe("A-01");
+  });
+
+  it("有效月租車顯示 active", () => {
+    const result = parseRosterCsv(csv);
+    expect(lookupPlate("ABC-1234", result.records).status).toBe("active");
+  });
+
+  it("過期與停用資料不會判成有效", () => {
+    const result = parseRosterCsv(csv);
+    expect(lookupPlate("DEF5678", result.records).status).toBe("expired");
+    expect(lookupPlate("GHI9012", result.records).status).toBe("inactive");
+  });
+
+  it("相同車號有多筆資料時優先取目前有效紀錄", () => {
+    const duplicateCsv = "車號,啟始日期,結束日期,啟用\r\nABC1234,20200101,20210101,1\r\nABC1234,20200101,20991231,1";
+    const result = parseRosterCsv(duplicateCsv);
+    expect(lookupPlate("ABC1234", result.records).status).toBe("active");
+    expect(lookupPlate("ABC1234", result.records).record?.endDate).toBe("2099-12-31");
+  });
+
+  it("正規化車牌並拒絕明顯不完整輸入", () => {
+    expect(normalizePlate(" abc-1234 ")).toBe("ABC1234");
+    expect(isPlausibleTaiwanPlate("ABC1234")).toBe(true);
+    expect(isPlausibleTaiwanPlate("1234")).toBe(false);
+    expect(lookupPlate("1234", []).status).toBe("invalid");
+  });
+});
