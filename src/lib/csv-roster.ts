@@ -84,7 +84,7 @@ function parseDate(value: string): string {
   }
   const date = new Date(Date.UTC(y, m - 1, d));
   if (date.getUTCFullYear() !== y || date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) return "";
-  return \`\${y.toString().padStart(4, "0")}-\${m.toString().padStart(2, "0")}-\${d.toString().padStart(2, "0")}\`;
+  return `${y.toString().padStart(4, "0")}-${m.toString().padStart(2, "0")}-${d.toString().padStart(2, "0")}`;
 }
 
 function getTaipeiDate(): string {
@@ -92,7 +92,7 @@ function getTaipeiDate(): string {
     timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit"
   }).formatToParts(new Date());
   const part = (type: string) => parts.find(item => item.type === type)?.value ?? "";
-  return \`\${part("year")}-\${part("month")}-\${part("day")}\`;
+  return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
 function findColumn(headers: string[], names: string[]): number {
@@ -133,7 +133,7 @@ export function parseRosterCsv(text: string, fileName = "匯入CSV"): CsvImportR
     });
   }
   if (!records.length) throw new Error("沒有找到有效車號與日期資料，請確認 CSV 格式。");
-  if (invalidCount) warnings.push(\`\${invalidCount} 筆日期格式無效，已略過。\`);
+  if (invalidCount) warnings.push(`${invalidCount} 筆日期格式無效，已略過。`);
   return {
     records, totalRows: rows.length - 1, validCount: records.length, invalidCount,
     importedAt: new Date().toISOString(), fileName, warnings
@@ -154,11 +154,11 @@ export function lookupPlate(value: string, records: RosterRecord[]): PlateLookup
   const today = getTaipeiDate();
   // A plate can occur more than once in exported data; prefer any currently valid enabled entry.
   const activeMatch = matches.find(record => record.enabled && today >= record.startDate && today <= record.endDate);
-  if (activeMatch) return { normalizedPlate, status: "active", label: "月租有效", message: \`有效期間：\${activeMatch.startDate} 至 \${activeMatch.endDate}\`, record: activeMatch };
+  if (activeMatch) return { normalizedPlate, status: "active", label: "月租有效", message: `有效期間：${activeMatch.startDate} 至 ${activeMatch.endDate}`, record: activeMatch };
   const enabledMatches = matches.filter(record => record.enabled).sort((a, b) => b.endDate.localeCompare(a.endDate));
   const match = enabledMatches[0] ?? matches[matches.length - 1];
   if (!match.enabled) return { normalizedPlate, status: "inactive", label: "月租未啟用", message: "名單中的啟用欄位不是 1，請人工確認。", record: match };
-  return { normalizedPlate, status: "expired", label: "不在有效日期內", message: \`有效期間：\${match.startDate} 至 \${match.endDate}\`, record: match };
+  return { normalizedPlate, status: "expired", label: "不在有效日期內", message: `有效期間：${match.startDate} 至 ${match.endDate}`, record: match };
 }
 
 export const DEMO_RECORDS: RosterRecord[] = [
