@@ -1,4 +1,3 @@
-import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ShieldCheck } from "lucide-react";
 import { CameraScanner } from "@/components/CameraScanner";
@@ -17,18 +16,6 @@ import {
   imageFileToCanvas, loadOcrAssetConfig, runPlateOcrOnCanvas, terminateOcrWorker,
   type CropPreview, type OcrAssetConfig, type OcrStatusUpdate,
 } from "@/lib/plate-ocr";
-
-export const Route = createFileRoute("/")({
-  head: () => ({ meta: [
-    { title: "車牌月租查驗｜停車場管理員工具" },
-    { name: "description", content: "台灣停車場管理員專用行動車牌辨識與本機 CSV 月租名單查驗 PWA" },
-    { property: "og:title", content: "車牌月租查驗｜停車場管理員工具" },
-    { property: "og:description", content: "台灣停車場管理員專用行動車牌辨識與本機 CSV 月租名單查驗 PWA" },
-    { property: "og:type", content: "website" },
-    { name: "twitter:card", content: "summary_large_image" },
-  ] }),
-  component: Index,
-});
 
 function Index() {
   const [savedRoster, setSavedRoster] = useState<CsvImportResult | null>(null);
@@ -126,3 +113,5 @@ function Index() {
     </main>
   </div>;
 }
+
+export default Index;
