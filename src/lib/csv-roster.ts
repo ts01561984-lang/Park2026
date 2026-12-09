@@ -149,14 +149,16 @@ export function lookupPlate(value: string, records: RosterRecord[]): PlateLookup
   if (!normalizedPlate || normalizedPlate.length < 5) {
     return { normalizedPlate, status: "invalid", label: "車號格式不足", message: "請確認車牌號碼後再查詢。" };
   }
-  const match = records.find(record => record.plate === normalizedPlate);
-  if (!match) return { normalizedPlate, status: "not-found", label: "查無月租資料", message: "名單中沒有這個車號，請人工確認。" };
-  if (!match.enabled) return { normalizedPlate, status: "inactive", label: "月租未啟用", message: "名單中的啟用欄位不是 1，請人工確認。" , record: match };
+  const matches = records.filter(record => record.plate === normalizedPlate);
+  if (!matches.length) return { normalizedPlate, status: "not-found", label: "查無月租資料", message: "名單中沒有這個車號，請人工確認。" };
   const today = getTaipeiDate();
-  if (today < match.startDate || today > match.endDate) {
-    return { normalizedPlate, status: "expired", label: "不在有效日期內", message: \`有效期間：\${match.startDate} 至 \${match.endDate}\`, record: match };
-  }
-  return { normalizedPlate, status: "active", label: "月租有效", message: \`有效期間：\${match.startDate} 至 \${match.endDate}\`, record: match };
+  // A plate can occur more than once in exported data; prefer any currently valid enabled entry.
+  const activeMatch = matches.find(record => record.enabled && today >= record.startDate && today <= record.endDate);
+  if (activeMatch) return { normalizedPlate, status: "active", label: "月租有效", message: \`有效期間：\${activeMatch.startDate} 至 \${activeMatch.endDate}\`, record: activeMatch };
+  const enabledMatches = matches.filter(record => record.enabled).sort((a, b) => b.endDate.localeCompare(a.endDate));
+  const match = enabledMatches[0] ?? matches[matches.length - 1];
+  if (!match.enabled) return { normalizedPlate, status: "inactive", label: "月租未啟用", message: "名單中的啟用欄位不是 1，請人工確認。", record: match };
+  return { normalizedPlate, status: "expired", label: "不在有效日期內", message: \`有效期間：\${match.startDate} 至 \${match.endDate}\`, record: match };
 }
 
 export const DEMO_RECORDS: RosterRecord[] = [
