@@ -13,7 +13,7 @@ export function CsvManager({ savedRoster, useDemo, onToggleDemo, onImportSuccess
     try {
       const parsed = await importCsvFile(file);
       onImportSuccess(parsed);
-      setNotice(\`匯入成功：\${parsed.validCount.toLocaleString()} 筆車號已儲存在這支手機。\`);
+      setNotice(`匯入成功：${parsed.validCount.toLocaleString()} 筆車號已儲存在這支手機。`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "CSV 匯入失敗。");
     } finally { setBusy(false); if (inputRef.current) inputRef.current.value = ""; }
