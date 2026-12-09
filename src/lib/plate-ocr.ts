@@ -91,7 +91,7 @@ export async function runPlateOcrOnCanvas(
   return {
     candidates, crops: [{ dataUrl: preview.toDataURL("image/jpeg", 0.72), label: "辨識影像預覽" }],
     rawTextCombined: text,
-    assetSource: config.workerPath || config.corePath || config.langPath ? "local" : "online-fallback"
+    assetSource: config.workerPath.trim() && config.corePath.trim() && config.langPath.trim() ? "local" : "online-fallback"
   };
 }
 export async function terminateOcrWorker(): Promise<void> {
