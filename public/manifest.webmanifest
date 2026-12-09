@@ -1,0 +1,9 @@
+{
+  "name": "車牌月租查驗",
+  "short_name": "車牌查驗",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#0f172a",
+  "lang": "zh-TW"
+}
