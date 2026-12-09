@@ -51,7 +51,7 @@ async function getWorker(config: OcrAssetConfig, onStatus?: (status: OcrStatusUp
     const options: Record<string, unknown> = {
       logger: (event: { status?: string; progress?: number }) => {
         if (event.status === "recognizing text") {
-          onStatus?.({ phase: "recognizing", message: \`正在辨識車牌… \${Math.round((event.progress ?? 0) * 100)}%\` });
+          onStatus?.({ phase: "recognizing", message: `正在辨識車牌… ${Math.round((event.progress ?? 0) * 100)}%` });
         }
       }
     };
@@ -87,7 +87,7 @@ export async function runPlateOcrOnCanvas(
   preview.width = Math.max(1, Math.round(canvas.width * scale));
   preview.height = Math.max(1, Math.round(canvas.height * scale));
   cropCtx?.drawImage(canvas, 0, 0, preview.width, preview.height);
-  options.onStatus?.({ phase: "done", message: candidates.length ? \`辨識完成，找到 \${candidates.length} 個候選車號；請人工核對。\` : "辨識完成，但未找到明確車號，請手動輸入或重新掃描。" });
+  options.onStatus?.({ phase: "done", message: candidates.length ? `辨識完成，找到 ${candidates.length} 個候選車號；請人工核對。` : "辨識完成，但未找到明確車號，請手動輸入或重新掃描。" });
   return {
     candidates, crops: [{ dataUrl: preview.toDataURL("image/jpeg", 0.72), label: "辨識影像預覽" }],
     rawTextCombined: text,
