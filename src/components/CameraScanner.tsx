@@ -16,15 +16,16 @@ export function CameraScanner({ isProcessingOcr, ocrStatus, consecutiveOcrErrors
   const streamRef = useRef<MediaStream | null>(null);
   const timerRef = useRef<number | null>(null);
   const processingRef = useRef(false);
+  const captureRef = useRef(onCaptureFrame);
   const [cameraOn, setCameraOn] = useState(false);
   const [cameraError, setCameraError] = useState("");
   const [zoom, setZoom] = useState(1);
   const [zoomRange, setZoomRange] = useState<{ min: number; max: number; step: number } | null>(null);
   const [torchSupported, setTorchSupported] = useState(false);
   const [torchOn, setTorchOn] = useState(false);
-  const [captureInterval, setCaptureInterval] = useState(2500);
 
   useEffect(() => { processingRef.current = isProcessingOcr; }, [isProcessingOcr]);
+  useEffect(() => { captureRef.current = onCaptureFrame; }, [onCaptureFrame]);
 
   const stopCamera = () => {
     if (timerRef.current !== null) window.clearInterval(timerRef.current);
@@ -46,35 +47,17 @@ export function CameraScanner({ isProcessingOcr, ocrStatus, consecutiveOcrErrors
         video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } }
       });
       streamRef.current = stream;
-      const video = videoRef.current;
-      if (video) {
-        video.srcObject = stream;
-        await video.play();
-      }
       const track = stream.getVideoTracks()[0];
-      const capabilities = (track.getCapabilities?.() ?? {}) as any;
+      const capabilities = ((track as any).getCapabilities?.() ?? {}) as any;
       if (capabilities.zoom) {
         setZoomRange({ min: capabilities.zoom.min ?? 1, max: capabilities.zoom.max ?? 1, step: capabilities.zoom.step ?? 0.1 });
         setZoom(capabilities.zoom.min ?? 1);
       } else setZoomRange(null);
       setTorchSupported(Boolean(capabilities.torch));
-      try {
-        await track.applyConstraints({ advanced: [{ focusMode: "continuous" } as any] });
-      } catch { /* Continuous focus is not exposed by every phone/browser. */ }
+      try { await track.applyConstraints({ advanced: [{ focusMode: "continuous" } as any] }); }
+      catch { /* Continuous focus is not exposed by every phone/browser. */ }
+      // The preview element is rendered after cameraOn changes.
       setCameraOn(true);
-      timerRef.current = window.setInterval(() => {
-        const currentVideo = videoRef.current;
-        if (!currentVideo || currentVideo.readyState < 2 || processingRef.current) return;
-        const canvas = document.createElement("canvas");
-        canvas.width = currentVideo.videoWidth;
-        canvas.height = currentVideo.videoHeight;
-        const context = canvas.getContext("2d");
-        if (!context) return;
-        context.drawImage(currentVideo, 0, 0, canvas.width, canvas.height);
-        processingRef.current = true;
-        try { onCaptureFrame(canvas, "camera"); }
-        catch { processingRef.current = false; }
-      }, captureInterval);
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
       setCameraError(message.includes("NotAllowed") || message.includes("Permission")
@@ -84,7 +67,38 @@ export function CameraScanner({ isProcessingOcr, ocrStatus, consecutiveOcrErrors
     }
   };
 
-  useEffect(() => () => stopCamera(), []);
+  useEffect(() => {
+    if (!cameraOn) return;
+    const video = videoRef.current;
+    const stream = streamRef.current;
+    if (video && stream) {
+      video.srcObject = stream;
+      void video.play().catch(() => setCameraError("相機畫面無法播放，請重新開啟相機。"));
+    }
+    timerRef.current = window.setInterval(() => {
+      const currentVideo = videoRef.current;
+      if (!currentVideo || currentVideo.readyState < 2 || currentVideo.videoWidth === 0 || processingRef.current) return;
+      const canvas = document.createElement("canvas");
+      canvas.width = currentVideo.videoWidth;
+      canvas.height = currentVideo.videoHeight;
+      const context = canvas.getContext("2d");
+      if (!context) return;
+      context.drawImage(currentVideo, 0, 0, canvas.width, canvas.height);
+      processingRef.current = true;
+      try { captureRef.current(canvas, "camera"); }
+      catch { processingRef.current = false; }
+    }, 2500);
+    return () => {
+      if (timerRef.current !== null) window.clearInterval(timerRef.current);
+      timerRef.current = null;
+      if (video) video.pause();
+    };
+  }, [cameraOn]);
+
+  useEffect(() => () => {
+    if (timerRef.current !== null) window.clearInterval(timerRef.current);
+    streamRef.current?.getTracks().forEach(track => track.stop());
+  }, []);
 
   const updateZoom = async (value: number) => {
     setZoom(value);
@@ -124,11 +138,9 @@ export function CameraScanner({ isProcessingOcr, ocrStatus, consecutiveOcrErrors
       <label>鏡頭倍率 <b>{zoom.toFixed(1)}×</b></label>
       <input type="range" min={zoomRange.min} max={zoomRange.max} step={zoomRange.step} value={zoom} onChange={event => void updateZoom(Number(event.target.value))}/>
     </div>}
+    {cameraError && <p className="message-error">{cameraError}</p>}
     <p className="hint">相機支援時會嘗試連續自動對焦；變焦僅顯示手機瀏覽器實際提供的範圍，不支援時不會強制放大。</p>
-    <div className="ocr-status">
-      <span className={ocrStatus.phase === "error" ? "status-error" : "status-dot"} />
-      <span>{ocrStatus.message}</span>
-    </div>
+    <div className="ocr-status"><span className={ocrStatus.phase === "error" ? "status-error" : "status-dot"} /><span>{ocrStatus.message}</span></div>
     {consecutiveOcrErrors >= 2 && <button className="text-button" onClick={onRetryOcr}><RefreshCw size={14}/> 重試 OCR 引擎</button>}
   </section>;
 }
