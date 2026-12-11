@@ -33,9 +33,33 @@ describe("CSV 月租名單", () => {
     expect(lookupPlate("ABC1234", result.records).record?.endDate).toBe("2099-12-31");
   });
 
-  it("從 OCR 分開的字母與數字組合車牌", () => {
+  it("第一輪：同一行內分開的字母與數字可組成完整車牌", () => {
     expect(extractPlateCandidates("ABC 1234").some(item => item.plate === "ABC1234")).toBe(true);
-    expect(extractPlateCandidates("ABC\n1234").some(item => item.plate === "ABC1234")).toBe(true);
+    expect(extractPlateCandidates("BPP-1232").some(item => item.plate === "BPP1232")).toBe(true);
+  });
+
+  it("第二輪：不同 OCR 行的文字不得拼接成車牌", () => {
+    expect(extractPlateCandidates("ABC\n1234")).toHaveLength(0);
+    expect(extractPlateCandidates("PARKING\n1234")).toHaveLength(0);
+  });
+
+  it("第三輪：拒絕錄影中出現的錯誤雜訊字串", () => {
+    for (const noise of ["FTBS8", "FVNIVY3", "EEEBR4", "2TTER", "DR5CAL"]) {
+      expect(extractPlateCandidates(noise), noise).toHaveLength(0);
+    }
+  });
+
+  it("第四輪：只接受台灣常見的完整字母數字排列", () => {
+    expect(isPlausibleTaiwanPlate("BPP1232")).toBe(true);
+    expect(isPlausibleTaiwanPlate("ABC1234")).toBe(true);
+    expect(isPlausibleTaiwanPlate("1234ABC")).toBe(true);
+    expect(isPlausibleTaiwanPlate("AB1234")).toBe(true);
+    expect(isPlausibleTaiwanPlate("ABC12")).toBe(false);
+  });
+
+  it("第五輪：同一車牌去重，背景文字不產生候選", () => {
+    const candidates = extractPlateCandidates("BPP-1232\nBPP-1232\nPARKING 56");
+    expect(candidates.map(item => item.plate)).toEqual(["BPP1232"]);
   });
 
   it("忽略沒有英文字母或沒有數字的文字", () => {
