@@ -120,7 +120,10 @@ export function CameraScanner({ isProcessingOcr, ocrStatus, consecutiveOcrErrors
     <div className="section-heading"><div><span className="eyebrow">LIVE CAMERA</span><h2>車牌即時掃描</h2></div><span className={cameraOn ? "live-dot" : "muted-dot"}>{cameraOn ? "相機已開啟" : "相機待命"}</span></div>
     <div className="camera-frame" style={{ aspectRatio: cameraAspectRatio }}>
       {cameraOn
-        ? <video ref={videoRef} autoPlay muted playsInline onLoadedMetadata={event => {\n            const video = event.currentTarget;\n            if (video.videoWidth > 0 && video.videoHeight > 0) setCameraAspectRatio(`${video.videoWidth} / ${video.videoHeight}`);\n          }} />
+        ? <video ref={videoRef} autoPlay muted playsInline onLoadedMetadata={event => {
+            const video = event.currentTarget;
+            if (video.videoWidth > 0 && video.videoHeight > 0) setCameraAspectRatio(`${video.videoWidth} / ${video.videoHeight}`);
+          }} />
         : <div className="camera-placeholder"><Camera size={38}/><strong>使用手機後鏡頭掃描</strong><span>將車牌放在畫面中央，保持清晰與光線充足</span></div>}
       {cameraOn && <div className="scan-guide"><span /></div>}
     </div>
