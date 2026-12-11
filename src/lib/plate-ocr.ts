@@ -73,9 +73,11 @@ export async function runPlateOcrOnCanvas(
   // Camera guide on screen is inset 8% horizontally and 18% vertically.
   // Match OCR input to that guide instead of feeding the whole camera frame.
   const sx = options.mode === "camera" ? Math.round(canvas.width * 0.08) : 0;
-  const sy = options.mode === "camera" ? Math.round(canvas.height * 0.18) : 0;
+  // The guide's horizontal scan line sits in the middle of the frame.
+  // A narrow central band reduces unrelated bumper, grille, floor and signage text.
+  const sy = options.mode === "camera" ? Math.round(canvas.height * 0.36) : 0;
   const sw = options.mode === "camera" ? Math.round(canvas.width * 0.84) : canvas.width;
-  const sh = options.mode === "camera" ? Math.round(canvas.height * 0.64) : canvas.height;
+  const sh = options.mode === "camera" ? Math.round(canvas.height * 0.28) : canvas.height;
   const scale = Math.min(3, 2600 / Math.max(sw, sh));
   const processed = document.createElement("canvas");
   processed.width = Math.max(1, Math.round(sw * scale));
@@ -90,7 +92,7 @@ export async function runPlateOcrOnCanvas(
   if (typeof worker.setParameters === "function") {
     await worker.setParameters({
       tessedit_char_whitelist: "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789",
-      tessedit_pageseg_mode: "11",
+      tessedit_pageseg_mode: "7",
       preserve_interword_spaces: "1"
     });
   }
