@@ -52,13 +52,14 @@ function Index() {
       const best = res.candidates[0];
       if (source === "photo") {
         cameraCandidateStreakRef.current = { plate: "", count: 0 };
-        if (best && best.confidence >= 65 && !userEditedPlateRef.current) setPlateInput(best.plate);
+        if (best && best.confidence >= 45 && !userEditedPlateRef.current) setPlateInput(best.plate);
       } else if (best && best.confidence >= 45) {
         const previous = cameraCandidateStreakRef.current;
         const count = previous.plate === best.plate ? previous.count + 1 : 1;
         cameraCandidateStreakRef.current = { plate: best.plate, count };
-        // A single noisy frame must never overwrite the user's plate field.
-        if (!userEditedPlateRef.current) setPlateInput(best.plate);
+        // Require the same complete plate in two processed frames before auto-fill.
+        // The candidate chip remains available immediately for manual selection.
+        if (count >= 2 && !userEditedPlateRef.current) setPlateInput(best.plate);
       } else {
         cameraCandidateStreakRef.current = { plate: "", count: 0 };
       }
