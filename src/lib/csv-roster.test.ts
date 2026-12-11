@@ -62,6 +62,11 @@ describe("CSV 月租名單", () => {
     expect(candidates.map(item => item.plate)).toEqual(["BPP1232"]);
   });
 
+  it("支援目標車牌 BPP-1232 與 6175-YR", () => {
+    expect(extractPlateCandidates("BPP-1232").map(item => item.plate)).toContain("BPP1232");
+    expect(extractPlateCandidates("6175-YR").map(item => item.plate)).toContain("6175YR");
+  });
+
   it("忽略沒有英文字母或沒有數字的文字", () => {
     expect(extractPlateCandidates("1234567")).toHaveLength(0);
     expect(extractPlateCandidates("ABCDEFG")).toHaveLength(0);
