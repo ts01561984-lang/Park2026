@@ -67,14 +67,21 @@ export async function runPlateOcrOnCanvas(
   options: { mode: "camera" | "photo"; onStatus?: (status: OcrStatusUpdate) => void }
 ): Promise<OcrResult> {
   const worker = await getWorker(config, options.onStatus);
-  options.onStatus?.({ phase: "recognizing", message: "正在分析影像…" });
+  options.onStatus?.({ phase: "recognizing", message: "正在放大與強化車牌影像…" });
+  // 車牌在手機預覽中通常只佔整張畫面一小部分；放大並提高對比，改善小字辨識。
   const processed = document.createElement("canvas");
-  processed.width = canvas.width;
-  processed.height = canvas.height;
+  const scale = Math.min(2, 2400 / Math.max(canvas.width, canvas.height));
+  processed.width = Math.max(1, Math.round(canvas.width * scale));
+  processed.height = Math.max(1, Math.round(canvas.height * scale));
   const ctx = processed.getContext("2d");
   if (!ctx) throw new Error("無法建立影像畫布");
-  ctx.filter = "grayscale(100%) contrast(150%)";
-  ctx.drawImage(canvas, 0, 0);
+  ctx.filter = "grayscale(1) contrast(1.8)";
+  ctx.drawImage(canvas, 0, 0, processed.width, processed.height);
+  // 台灣車牌以英文字母與數字為主，限制字元可減少 OCR 把符號當成車牌內容。
+  if (typeof worker.setParameters === "function") {
+    await worker.setParameters({ tessedit_char_whitelist: "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" });
+  }
+  options.onStatus?.({ phase: "recognizing", message: "正在自動辨識車牌文字…" });
   const result = await worker.recognize(processed);
   const text = result.data.text ?? "";
   const candidates = extractPlateCandidates(text).map(candidate => ({
