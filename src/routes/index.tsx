@@ -33,6 +33,7 @@ function Index() {
   const [lookupResult, setLookupResult] = useState<PlateLookupResult | null>(null);
   const [scanHistory, setScanHistory] = useState<ScanLogEntry[]>([]);
   const userEditedPlateRef = useRef(false);
+  const cameraCandidateStreakRef = useRef({ plate: "", count: 0 });
 
   useEffect(() => {
     setSavedRoster(loadSavedRoster());
@@ -48,7 +49,19 @@ function Index() {
       const res = await runPlateOcrOnCanvas(canvas, ocrConfig, { mode: source, onStatus: setOcrStatus });
       setConsecutiveOcrErrors(0);
       setCandidates(res.candidates); setCrops(res.crops); setRawText(res.rawTextCombined); setAssetSource(res.assetSource);
-      if (res.candidates[0] && (source === "photo" || !userEditedPlateRef.current)) setPlateInput(res.candidates[0].plate);
+      const best = res.candidates[0];
+      if (source === "photo") {
+        cameraCandidateStreakRef.current = { plate: "", count: 0 };
+        if (best && best.confidence >= 65 && !userEditedPlateRef.current) setPlateInput(best.plate);
+      } else if (best && best.confidence >= 70) {
+        const previous = cameraCandidateStreakRef.current;
+        const count = previous.plate === best.plate ? previous.count + 1 : 1;
+        cameraCandidateStreakRef.current = { plate: best.plate, count };
+        // A single noisy frame must never overwrite the user's plate field.
+        if (count >= 2 && !userEditedPlateRef.current) setPlateInput(best.plate);
+      } else {
+        cameraCandidateStreakRef.current = { plate: "", count: 0 };
+      }
     } catch (err) {
       const detail = err instanceof Error ? err.message : "";
       setConsecutiveOcrErrors(c => c + 1);
