@@ -53,12 +53,12 @@ function Index() {
       if (source === "photo") {
         cameraCandidateStreakRef.current = { plate: "", count: 0 };
         if (best && best.confidence >= 65 && !userEditedPlateRef.current) setPlateInput(best.plate);
-      } else if (best && best.confidence >= 70) {
+      } else if (best && best.confidence >= 45) {
         const previous = cameraCandidateStreakRef.current;
         const count = previous.plate === best.plate ? previous.count + 1 : 1;
         cameraCandidateStreakRef.current = { plate: best.plate, count };
         // A single noisy frame must never overwrite the user's plate field.
-        if (count >= 2 && !userEditedPlateRef.current) setPlateInput(best.plate);
+        if (!userEditedPlateRef.current) setPlateInput(best.plate);
       } else {
         cameraCandidateStreakRef.current = { plate: "", count: 0 };
       }
