@@ -62,41 +62,60 @@ async function getWorker(config: OcrAssetConfig, onStatus?: (status: OcrStatusUp
   })();
   return workerPromise;
 }
+
 export async function runPlateOcrOnCanvas(
   canvas: HTMLCanvasElement, config: OcrAssetConfig,
   options: { mode: "camera" | "photo"; onStatus?: (status: OcrStatusUpdate) => void }
 ): Promise<OcrResult> {
   const worker = await getWorker(config, options.onStatus);
-  options.onStatus?.({ phase: "recognizing", message: "正在放大與強化車牌影像…" });
-  // 車牌在手機預覽中通常只佔整張畫面一小部分；放大並提高對比，改善小字辨識。
+  options.onStatus?.({ phase: "recognizing", message: "先裁切車牌框，排除周圍地面與車格文字…" });
+
+  // Camera guide on screen is inset 8% horizontally and 18% vertically.
+  // Match OCR input to that guide instead of feeding the whole camera frame.
+  const sx = options.mode === "camera" ? Math.round(canvas.width * 0.08) : 0;
+  const sy = options.mode === "camera" ? Math.round(canvas.height * 0.18) : 0;
+  const sw = options.mode === "camera" ? Math.round(canvas.width * 0.84) : canvas.width;
+  const sh = options.mode === "camera" ? Math.round(canvas.height * 0.64) : canvas.height;
+  const scale = Math.min(3, 2600 / Math.max(sw, sh));
   const processed = document.createElement("canvas");
-  const scale = Math.min(2, 2400 / Math.max(canvas.width, canvas.height));
-  processed.width = Math.max(1, Math.round(canvas.width * scale));
-  processed.height = Math.max(1, Math.round(canvas.height * scale));
+  processed.width = Math.max(1, Math.round(sw * scale));
+  processed.height = Math.max(1, Math.round(sh * scale));
   const ctx = processed.getContext("2d");
   if (!ctx) throw new Error("無法建立影像畫布");
-  ctx.filter = "grayscale(1) contrast(1.8)";
-  ctx.drawImage(canvas, 0, 0, processed.width, processed.height);
-  // 台灣車牌以英文字母與數字為主，限制字元可減少 OCR 把符號當成車牌內容。
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  ctx.filter = "grayscale(1) contrast(1.65)";
+  ctx.drawImage(canvas, sx, sy, sw, sh, 0, 0, processed.width, processed.height);
+
   if (typeof worker.setParameters === "function") {
-    await worker.setParameters({ tessedit_char_whitelist: "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" });
+    await worker.setParameters({
+      tessedit_char_whitelist: "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789",
+      tessedit_pageseg_mode: "11",
+      preserve_interword_spaces: "1"
+    });
   }
-  options.onStatus?.({ phase: "recognizing", message: "正在自動辨識車牌文字…" });
+  options.onStatus?.({ phase: "recognizing", message: "只從車牌框內尋找完整車牌格式…" });
   const result = await worker.recognize(processed);
-  const text = result.data.text ?? "";
-  const candidates = extractPlateCandidates(text).map(candidate => ({
-    ...candidate,
-    confidence: Math.round(Number(result.data.confidence ?? 0))
-  }));
+  const text = String(result.data.text ?? "");
+  const confidence = Math.round(Number(result.data.confidence ?? 0));
+  const candidates: OcrPlateCandidate[] = confidence >= 45
+    ? extractPlateCandidates(text).map(candidate => ({ ...candidate, confidence }))
+    : [];
+
   const preview = document.createElement("canvas");
   const cropCtx = preview.getContext("2d");
-  const maxW = 480, previewScale = Math.min(1, maxW / canvas.width);
-  preview.width = Math.max(1, Math.round(canvas.width * previewScale));
-  preview.height = Math.max(1, Math.round(canvas.height * previewScale));
-  cropCtx?.drawImage(canvas, 0, 0, preview.width, preview.height);
-  options.onStatus?.({ phase: "done", message: candidates.length ? `辨識完成，找到 ${candidates.length} 個候選車號；請人工核對。` : "辨識完成，但未找到明確車號，請手動輸入或重新掃描。" });
+  const previewScale = Math.min(1, 480 / processed.width);
+  preview.width = Math.max(1, Math.round(processed.width * previewScale));
+  preview.height = Math.max(1, Math.round(processed.height * previewScale));
+  cropCtx?.drawImage(processed, 0, 0, preview.width, preview.height);
+
+  const message = candidates.length
+    ? `找到 ${candidates.length} 個符合車牌格式的候選（OCR 信心度 ${confidence}%）；請核對後再查詢。`
+    : "車牌框內沒有找到可信的完整車號；不會自動填入錯誤號碼，請調整距離或手動輸入。";
+  options.onStatus?.({ phase: "done", message });
   return {
-    candidates, crops: [{ dataUrl: preview.toDataURL("image/jpeg", 0.72), label: "辨識影像預覽" }],
+    candidates,
+    crops: [{ dataUrl: preview.toDataURL("image/jpeg", 0.82), label: "車牌框裁切預覽" }],
     rawTextCombined: text,
     assetSource: config.workerPath.trim() && config.corePath.trim() && config.langPath.trim() ? "local" : "online-fallback"
   };
