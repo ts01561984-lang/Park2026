@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { lookupPlate, parseRosterCsv } from "./csv-roster";
-import { normalizePlate, isPlausibleTaiwanPlate } from "./plate";
+import { normalizePlate, isPlausibleTaiwanPlate, extractPlateCandidates } from "./plate";
 
 describe("CSV 月租名單", () => {
   const csv = "\uFEFF編號位置,姓名,車號,啟始日期,結束日期,啟用\r\nA-01,\"王,小明\",ABC-1234,20200101,20991231,1\r\nB-02,李先生,DEF5678,20200101,20200131,1\r\nC-03,陳小姐,GHI9012,20200101,20991231,0";
@@ -31,6 +31,16 @@ describe("CSV 月租名單", () => {
     const result = parseRosterCsv(duplicateCsv);
     expect(lookupPlate("ABC1234", result.records).status).toBe("active");
     expect(lookupPlate("ABC1234", result.records).record?.endDate).toBe("2099-12-31");
+  });
+
+  it("從 OCR 分開的字母與數字組合車牌", () => {
+    expect(extractPlateCandidates("ABC 1234").some(item => item.plate === "ABC1234")).toBe(true);
+    expect(extractPlateCandidates("ABC\\n1234").some(item => item.plate === "ABC1234")).toBe(true);
+  });
+
+  it("忽略沒有英文字母或沒有數字的文字", () => {
+    expect(extractPlateCandidates("1234567")).toHaveLength(0);
+    expect(extractPlateCandidates("ABCDEFG")).toHaveLength(0);
   });
 
   it("正規化車牌並拒絕明顯不完整輸入", () => {
