@@ -98,9 +98,7 @@ export async function runPlateOcrOnCanvas(
   const result = await worker.recognize(processed);
   const text = String(result.data.text ?? "");
   const confidence = Math.round(Number(result.data.confidence ?? 0));
-  const candidates: OcrPlateCandidate[] = confidence >= 45
-    ? extractPlateCandidates(text).map(candidate => ({ ...candidate, confidence }))
-    : [];
+  const candidates: OcrPlateCandidate[] = extractPlateCandidates(text).map(candidate => ({ ...candidate, confidence }));
 
   const preview = document.createElement("canvas");
   const cropCtx = preview.getContext("2d");
