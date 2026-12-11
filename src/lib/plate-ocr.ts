@@ -71,8 +71,8 @@ export async function runPlateOcrOnCanvas(
   // 車牌在手機預覽中通常只佔整張畫面一小部分；放大並提高對比，改善小字辨識。
   const processed = document.createElement("canvas");
   const scale = Math.min(2, 2400 / Math.max(canvas.width, canvas.height));
-  processed.width = Math.max(1, Math.round(canvas.width * scale));
-  processed.height = Math.max(1, Math.round(canvas.height * scale));
+  processed.width = Math.max(1, Math.round(canvas.width * previewScale));
+  processed.height = Math.max(1, Math.round(canvas.height * previewScale));
   const ctx = processed.getContext("2d");
   if (!ctx) throw new Error("無法建立影像畫布");
   ctx.filter = "grayscale(1) contrast(1.8)";
@@ -90,7 +90,7 @@ export async function runPlateOcrOnCanvas(
   }));
   const preview = document.createElement("canvas");
   const cropCtx = preview.getContext("2d");
-  const maxW = 480, scale = Math.min(1, maxW / canvas.width);
+  const maxW = 480, previewScale = Math.min(1, maxW / canvas.width);
   preview.width = Math.max(1, Math.round(canvas.width * scale));
   preview.height = Math.max(1, Math.round(canvas.height * scale));
   cropCtx?.drawImage(canvas, 0, 0, preview.width, preview.height);
