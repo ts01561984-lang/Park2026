@@ -35,7 +35,7 @@ describe("CSV 月租名單", () => {
 
   it("從 OCR 分開的字母與數字組合車牌", () => {
     expect(extractPlateCandidates("ABC 1234").some(item => item.plate === "ABC1234")).toBe(true);
-    expect(extractPlateCandidates("ABC\\n1234").some(item => item.plate === "ABC1234")).toBe(true);
+    expect(extractPlateCandidates("ABC\n1234").some(item => item.plate === "ABC1234")).toBe(true);
   });
 
   it("忽略沒有英文字母或沒有數字的文字", () => {
