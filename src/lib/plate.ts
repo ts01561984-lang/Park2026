@@ -1,12 +1,12 @@
 export type OcrPlateCandidate = { plate: string; confidence: number; sourceText?: string; };
 
 export function normalizePlate(value: string): string {
-  return value.toUpperCase().replace(/[\\s\\-_.:：]/g, "").replace(/[^A-Z0-9]/g, "");
+  return value.toUpperCase().replace(/[\s\-_.:：]/g, "").replace(/[^A-Z0-9]/g, "");
 }
 
 export function isPlausibleTaiwanPlate(value: string): boolean {
   const plate = normalizePlate(value);
-  return plate.length >= 5 && plate.length <= 7 && /[A-Z]/.test(plate) && /\\d/.test(plate);
+  return plate.length >= 5 && plate.length <= 7 && /[A-Z]/.test(plate) && /\d/.test(plate);
 }
 
 export function extractPlateCandidates(text: string): OcrPlateCandidate[] {
