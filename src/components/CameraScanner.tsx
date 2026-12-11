@@ -87,7 +87,7 @@ export function CameraScanner({ isProcessingOcr, ocrStatus, consecutiveOcrErrors
       processingRef.current = true;
       try { captureRef.current(canvas, "camera"); }
       catch { processingRef.current = false; }
-    }, 2500);
+    }, 1000);
     return () => {
       if (timerRef.current !== null) window.clearInterval(timerRef.current);
       timerRef.current = null;
