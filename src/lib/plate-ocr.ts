@@ -62,7 +62,7 @@ async function getWorker(config: OcrAssetConfig, onStatus?: (status: OcrStatusUp
     // Configure the persistent worker once, not on every camera frame.
     await worker.setParameters({
       tessedit_char_whitelist: "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789",
-      tessedit_pageseg_mode: "7",
+      tessedit_pageseg_mode: 7 as any,
       preserve_interword_spaces: "1"
     });
     return worker;
