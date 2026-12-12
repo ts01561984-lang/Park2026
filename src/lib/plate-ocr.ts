@@ -78,14 +78,14 @@ export async function runPlateOcrOnCanvas(
   const worker = await getWorker(config, options.onStatus);
   options.onStatus?.({ phase: "recognizing", message: "正在校正車牌畫面並排除周圍干擾…" });
 
-  // The visible guide is inset 8% horizontally and 18% vertically.
-  // Try a narrow center band first, then the complete guide if no plate is found.
-  const guideX = options.mode === "camera" ? Math.round(canvas.width * 0.29) : 0;
-  const guideY = options.mode === "camera" ? Math.round(canvas.height * 0.34) : 0;
-  const guideW = options.mode === "camera" ? Math.round(canvas.width * 0.42) : canvas.width;
-  const guideH = options.mode === "camera" ? Math.round(canvas.height * 0.32) : canvas.height;
-  const narrowY = options.mode === "camera" ? Math.round(canvas.height * 0.42) : 0;
-  const narrowH = options.mode === "camera" ? Math.round(canvas.height * 0.16) : canvas.height;
+  // The compact visible guide is 70% wide and 24% high, centered on the plate.
+  // Retry with a wider central region if the plate is tilted or slightly displaced.
+  const guideX = options.mode === "camera" ? Math.round(canvas.width * 0.15) : 0;
+  const guideY = options.mode === "camera" ? Math.round(canvas.height * 0.28) : 0;
+  const guideW = options.mode === "camera" ? Math.round(canvas.width * 0.70) : canvas.width;
+  const guideH = options.mode === "camera" ? Math.round(canvas.height * 0.44) : canvas.height;
+  const narrowY = options.mode === "camera" ? Math.round(canvas.height * 0.38) : 0;
+  const narrowH = options.mode === "camera" ? Math.round(canvas.height * 0.24) : canvas.height;
 
   const makeCrop = (sy: number, sh: number) => {
     const scale = Math.min(1.5, 1600 / Math.max(guideW, sh));
