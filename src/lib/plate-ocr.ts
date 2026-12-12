@@ -80,14 +80,14 @@ export async function runPlateOcrOnCanvas(
   const narrowH = options.mode === "camera" ? Math.round(canvas.height * 0.28) : canvas.height;
 
   const makeCrop = (sy: number, sh: number) => {
-    const scale = Math.min(3, 2600 / Math.max(guideW, sh));
+    const scale = Math.min(1.5, 1600 / Math.max(guideW, sh));
     const processed = document.createElement("canvas");
     processed.width = Math.max(1, Math.round(guideW * scale));
     processed.height = Math.max(1, Math.round(sh * scale));
     const ctx = processed.getContext("2d");
     if (!ctx) throw new Error("無法建立影像畫布");
     ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = "high";
+    ctx.imageSmoothingQuality = "medium";
     ctx.filter = "grayscale(1) contrast(1.65)";
     ctx.drawImage(canvas, guideX, sy, guideW, sh, 0, 0, processed.width, processed.height);
     return processed;
@@ -115,7 +115,7 @@ export async function runPlateOcrOnCanvas(
 
   // If the narrow line misses a tilted or vertically displaced plate, retry
   // against the full on-screen guide using Tesseract's sparse-text mode.
-  if (recognized.candidates.length === 0 && guideCrop !== narrowCrop) {
+  if (recognized.candidates.length === 0 && guideCrop !== narrowCrop && options.mode === "photo") {
     options.onStatus?.({ phase: "recognizing", message: "中央辨識未找到完整車號，正在擴大範圍再次辨識…" });
     chosenCrop = guideCrop;
     recognized = await recognize(guideCrop, "11");
@@ -124,12 +124,14 @@ export async function runPlateOcrOnCanvas(
   const candidates = recognized.candidates;
   const text = recognized.text;
   const confidence = recognized.confidence;
-  const preview = document.createElement("canvas");
-  const cropCtx = preview.getContext("2d");
-  const previewScale = Math.min(1, 480 / chosenCrop.width);
-  preview.width = Math.max(1, Math.round(chosenCrop.width * previewScale));
-  preview.height = Math.max(1, Math.round(chosenCrop.height * previewScale));
-  cropCtx?.drawImage(chosenCrop, 0, 0, preview.width, preview.height);
+  const preview = options.mode === "photo" ? document.createElement("canvas") : null;
+  const cropCtx = preview?.getContext("2d");
+  const previewScale = preview ? Math.min(1, 480 / chosenCrop.width) : 1;
+  if (preview) {
+    preview.width = Math.max(1, Math.round(chosenCrop.width * previewScale));
+    preview.height = Math.max(1, Math.round(chosenCrop.height * previewScale));
+    cropCtx?.drawImage(chosenCrop, 0, 0, preview.width, preview.height);
+  }
 
   const message = candidates.length
     ? `找到 ${candidates.length} 個符合車牌格式的候選（本次辨識信心度 ${confidence}%）；請核對後再查詢。`
@@ -137,7 +139,7 @@ export async function runPlateOcrOnCanvas(
   options.onStatus?.({ phase: "done", message });
   return {
     candidates,
-    crops: [{ dataUrl: preview.toDataURL("image/jpeg", 0.82), label: chosenCrop === narrowCrop ? "中央車牌裁切預覽" : "擴大車牌框裁切預覽" }],
+    crops: preview ? [{ dataUrl: preview.toDataURL("image/jpeg", 0.72), label: chosenCrop === narrowCrop ? "中央車牌裁切預覽" : "擴大車牌框裁切預覽" }] : [],
     rawTextCombined: text,
     assetSource: config.workerPath.trim() && config.corePath.trim() && config.langPath.trim() ? "local" : "online-fallback"
   };
