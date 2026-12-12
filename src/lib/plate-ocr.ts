@@ -116,7 +116,7 @@ export async function runPlateOcrOnCanvas(
 
   // If the narrow line misses a tilted or vertically displaced plate, retry
   // against the full on-screen guide using Tesseract's sparse-text mode.
-  if (recognized.candidates.length === 0 && guideCrop !== narrowCrop && options.mode === "photo") {
+  if (recognized.candidates.length === 0 && guideCrop !== narrowCrop && options.mode === "camera") {
     options.onStatus?.({ phase: "recognizing", message: "中央辨識未找到完整車號，正在擴大範圍再次辨識…" });
     chosenCrop = guideCrop;
     recognized = await recognize(guideCrop);
