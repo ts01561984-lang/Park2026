@@ -32,7 +32,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .camera-placeholder { display:flex; flex-direction:column; align-items:center; gap:8px; padding:22px; text-align:center; color:#cbd5e1; }
 .camera-placeholder strong { color:#fff; font-size:14px; }
 .camera-placeholder span { font-size:11px; color:#9ba9bc; line-height:1.5; }
-.scan-guide { pointer-events:none; position:absolute; inset:38% 15%; border:1.5px solid rgba(255,255,255,.85); border-radius:10px; box-shadow:0 0 0 100vmax rgba(0,0,0,.18); }
+.scan-guide { pointer-events:none; position:absolute; inset:31% 17.5%; border:1.5px solid rgba(255,255,255,.85); border-radius:10px; box-shadow:0 0 0 100vmax rgba(0,0,0,.18); }
 .scan-guide span { position:absolute; left:0; right:0; top:50%; height:1px; background:rgba(89,190,255,.85); box-shadow:0 0 8px #38bdf8; }
 .camera-controls { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
 .btn { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:42px; padding:0 13px; border:0; border-radius:11px; font-size:12px; font-weight:850; }
