@@ -80,12 +80,12 @@ export async function runPlateOcrOnCanvas(
 
   // The visible guide is inset 8% horizontally and 18% vertically.
   // Try a narrow center band first, then the complete guide if no plate is found.
-  const guideX = options.mode === "camera" ? Math.round(canvas.width * 0.08) : 0;
-  const guideY = options.mode === "camera" ? Math.round(canvas.height * 0.18) : 0;
-  const guideW = options.mode === "camera" ? Math.round(canvas.width * 0.84) : canvas.width;
-  const guideH = options.mode === "camera" ? Math.round(canvas.height * 0.64) : canvas.height;
-  const narrowY = options.mode === "camera" ? Math.round(canvas.height * 0.36) : 0;
-  const narrowH = options.mode === "camera" ? Math.round(canvas.height * 0.28) : canvas.height;
+  const guideX = options.mode === "camera" ? Math.round(canvas.width * 0.29) : 0;
+  const guideY = options.mode === "camera" ? Math.round(canvas.height * 0.34) : 0;
+  const guideW = options.mode === "camera" ? Math.round(canvas.width * 0.42) : canvas.width;
+  const guideH = options.mode === "camera" ? Math.round(canvas.height * 0.32) : canvas.height;
+  const narrowY = options.mode === "camera" ? Math.round(canvas.height * 0.42) : 0;
+  const narrowH = options.mode === "camera" ? Math.round(canvas.height * 0.16) : canvas.height;
 
   const makeCrop = (sy: number, sh: number) => {
     const scale = Math.min(1.5, 1600 / Math.max(guideW, sh));
