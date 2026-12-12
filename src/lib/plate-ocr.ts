@@ -58,7 +58,14 @@ async function getWorker(config: OcrAssetConfig, onStatus?: (status: OcrStatusUp
     if (config.workerPath.trim()) options.workerPath = config.workerPath.trim();
     if (config.corePath.trim()) options.corePath = config.corePath.trim();
     if (config.langPath.trim()) options.langPath = config.langPath.trim();
-    return tesseract.createWorker("eng", 1, options as any);
+    const worker = await tesseract.createWorker("eng", 1, options as any);
+    // Configure the persistent worker once, not on every camera frame.
+    await worker.setParameters({
+      tessedit_char_whitelist: "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789",
+      tessedit_pageseg_mode: "7",
+      preserve_interword_spaces: "1"
+    });
+    return worker;
   })();
   return workerPromise;
 }
@@ -95,14 +102,7 @@ export async function runPlateOcrOnCanvas(
 
   const narrowCrop = makeCrop(narrowY, narrowH);
   const guideCrop = options.mode === "camera" ? makeCrop(guideY, guideH) : narrowCrop;
-  const recognize = async (image: HTMLCanvasElement, pageMode: "7" | "11") => {
-    if (typeof worker.setParameters === "function") {
-      await worker.setParameters({
-        tessedit_char_whitelist: "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789",
-        tessedit_pageseg_mode: pageMode,
-        preserve_interword_spaces: "1"
-      });
-    }
+  const recognize = async (image: HTMLCanvasElement) => {
     const result = await worker.recognize(image);
     const text = String(result.data.text ?? "");
     const confidence = Math.max(0, Math.min(100, Math.round(Number(result.data.confidence ?? 0))));
@@ -111,14 +111,14 @@ export async function runPlateOcrOnCanvas(
 
   options.onStatus?.({ phase: "recognizing", message: "第一階段：辨識車牌中央文字…" });
   let chosenCrop = narrowCrop;
-  let recognized = await recognize(narrowCrop, "7");
+  let recognized = await recognize(narrowCrop);
 
   // If the narrow line misses a tilted or vertically displaced plate, retry
   // against the full on-screen guide using Tesseract's sparse-text mode.
   if (recognized.candidates.length === 0 && guideCrop !== narrowCrop && options.mode === "photo") {
     options.onStatus?.({ phase: "recognizing", message: "中央辨識未找到完整車號，正在擴大範圍再次辨識…" });
     chosenCrop = guideCrop;
-    recognized = await recognize(guideCrop, "11");
+    recognized = await recognize(guideCrop);
   }
 
   const candidates = recognized.candidates;
