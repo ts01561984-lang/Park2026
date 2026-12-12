@@ -7,7 +7,7 @@ type Props = {
   ocrStatus: OcrStatusUpdate;
   consecutiveOcrErrors: number;
   onRetryOcr: () => void;
-  onCaptureFrame: (canvas: HTMLCanvasElement, source: "camera" | "photo") => void;
+  onCaptureFrame: (canvas: HTMLCanvasElement, source: "camera" | "photo") => void | Promise<void>;
   onPhotoFile: (file: File) => void;
 };
 
@@ -25,11 +25,10 @@ export function CameraScanner({ isProcessingOcr, ocrStatus, consecutiveOcrErrors
   const [torchSupported, setTorchSupported] = useState(false);
   const [torchOn, setTorchOn] = useState(false);
 
-  useEffect(() => { processingRef.current = isProcessingOcr; }, [isProcessingOcr]);
   useEffect(() => { captureRef.current = onCaptureFrame; }, [onCaptureFrame]);
 
   const stopCamera = () => {
-    if (timerRef.current !== null) window.clearInterval(timerRef.current);
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
     timerRef.current = null;
     streamRef.current?.getTracks().forEach(track => track.stop());
     streamRef.current = null;
@@ -76,21 +75,37 @@ export function CameraScanner({ isProcessingOcr, ocrStatus, consecutiveOcrErrors
       video.srcObject = stream;
       void video.play().catch(() => setCameraError("相機畫面無法播放，請重新開啟相機。"));
     }
-    timerRef.current = window.setInterval(() => {
+    let stopped = false;
+    const scanNextFrame = () => {
+      if (stopped) return;
       const currentVideo = videoRef.current;
-      if (!currentVideo || currentVideo.readyState < 2 || currentVideo.videoWidth === 0 || processingRef.current) return;
+      if (!currentVideo || currentVideo.readyState < 2 || currentVideo.videoWidth === 0 || processingRef.current) {
+        timerRef.current = window.setTimeout(scanNextFrame, 100);
+        return;
+      }
+      // Downsample before OCR: avoid sending full 1080p/4K frames to Tesseract.
+      const scale = Math.min(1, 1280 / currentVideo.videoWidth, 720 / currentVideo.videoHeight);
       const canvas = document.createElement("canvas");
-      canvas.width = currentVideo.videoWidth;
-      canvas.height = currentVideo.videoHeight;
-      const context = canvas.getContext("2d");
-      if (!context) return;
+      canvas.width = Math.max(1, Math.round(currentVideo.videoWidth * scale));
+      canvas.height = Math.max(1, Math.round(currentVideo.videoHeight * scale));
+      const context = canvas.getContext("2d", { willReadFrequently: false });
+      if (!context) {
+        timerRef.current = window.setTimeout(scanNextFrame, 150);
+        return;
+      }
       context.drawImage(currentVideo, 0, 0, canvas.width, canvas.height);
       processingRef.current = true;
-      try { captureRef.current(canvas, "camera"); }
-      catch { processingRef.current = false; }
-    }, 1000);
+      Promise.resolve(captureRef.current(canvas, "camera"))
+        .catch(() => undefined)
+        .finally(() => {
+          processingRef.current = false;
+          if (!stopped) timerRef.current = window.setTimeout(scanNextFrame, 120);
+        });
+    };
+    timerRef.current = window.setTimeout(scanNextFrame, 150);
     return () => {
-      if (timerRef.current !== null) window.clearInterval(timerRef.current);
+      stopped = true;
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
       timerRef.current = null;
       if (video) video.pause();
     };
