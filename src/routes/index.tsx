@@ -34,6 +34,7 @@ function Index() {
   const [scanHistory, setScanHistory] = useState<ScanLogEntry[]>([]);
   const userEditedPlateRef = useRef(false);
   const cameraCandidateStreakRef = useRef({ plate: "", count: 0 });
+  const cameraMissStreakRef = useRef(0);
 
   useEffect(() => {
     setSavedRoster(loadSavedRoster());
@@ -62,7 +63,17 @@ function Index() {
         if (count >= 2 && !userEditedPlateRef.current) setPlateInput(best.plate);
       } else {
         cameraCandidateStreakRef.current = { plate: "", count: 0 };
+        if (source === "camera") {
+          cameraMissStreakRef.current += 1;
+          // After two consecutive misses, clear a previous auto-detected plate
+          // so the last vehicle's number cannot be mistaken for the next one.
+          if (cameraMissStreakRef.current >= 2 && !userEditedPlateRef.current) {
+            setPlateInput("");
+            setLookupResult(null);
+          }
+        }
       }
+      if (best && source === "camera") cameraMissStreakRef.current = 0;
     } catch (err) {
       const detail = err instanceof Error ? err.message : "";
       setConsecutiveOcrErrors(c => c + 1);
