@@ -78,31 +78,35 @@ export async function runPlateOcrOnCanvas(
   const worker = await getWorker(config, options.onStatus);
   options.onStatus?.({ phase: "recognizing", message: "正在校正車牌畫面並排除周圍干擾…" });
 
-  // The compact visible guide is 70% wide and 24% high, centered on the plate.
-  // Retry with a wider central region if the plate is tilted or slightly displaced.
-  const guideX = options.mode === "camera" ? Math.round(canvas.width * 0.15) : 0;
-  const guideY = options.mode === "camera" ? Math.round(canvas.height * 0.28) : 0;
-  const guideW = options.mode === "camera" ? Math.round(canvas.width * 0.70) : canvas.width;
-  const guideH = options.mode === "camera" ? Math.round(canvas.height * 0.44) : canvas.height;
-  const narrowY = options.mode === "camera" ? Math.round(canvas.height * 0.38) : 0;
-  const narrowH = options.mode === "camera" ? Math.round(canvas.height * 0.24) : canvas.height;
+  // Camera OCR uses the same centered ROI as the visible scan guide:
+  // 65% of frame width x 38% of frame height (about one quarter of the frame).
+  // The fallback expands the ROI if the plate is slightly displaced.
+  const guideX = options.mode === "camera" ? Math.round(canvas.width * 0.10) : 0;
+  const guideY = options.mode === "camera" ? Math.round(canvas.height * 0.24) : 0;
+  const guideW = options.mode === "camera" ? Math.round(canvas.width * 0.80) : canvas.width;
+  const guideH = options.mode === "camera" ? Math.round(canvas.height * 0.52) : canvas.height;
+  const narrowX = options.mode === "camera" ? Math.round(canvas.width * 0.175) : 0;
+  const narrowY = options.mode === "camera" ? Math.round(canvas.height * 0.31) : 0;
+  const narrowW = options.mode === "camera" ? Math.round(canvas.width * 0.65) : canvas.width;
+  const narrowH = options.mode === "camera" ? Math.round(canvas.height * 0.38) : canvas.height;
 
-  const makeCrop = (sy: number, sh: number) => {
-    const scale = Math.min(1.5, 1600 / Math.max(guideW, sh));
+  const makeCrop = (sx: number, sy: number, sw: number, sh: number) => {
+    const scale = Math.min(2, 1800 / Math.max(sw, sh));
     const processed = document.createElement("canvas");
-    processed.width = Math.max(1, Math.round(guideW * scale));
+    processed.width = Math.max(1, Math.round(sw * scale));
     processed.height = Math.max(1, Math.round(sh * scale));
     const ctx = processed.getContext("2d");
     if (!ctx) throw new Error("無法建立影像畫布");
     ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = "medium";
-    ctx.filter = "grayscale(1) contrast(1.65)";
-    ctx.drawImage(canvas, guideX, sy, guideW, sh, 0, 0, processed.width, processed.height);
+    ctx.imageSmoothingQuality = "high";
+    ctx.filter = "grayscale(1) contrast(1.8)";
+    ctx.drawImage(canvas, sx, sy, sw, sh, 0, 0, processed.width, processed.height);
     return processed;
   };
 
-  const narrowCrop = makeCrop(narrowY, narrowH);
-  const guideCrop = options.mode === "camera" ? makeCrop(guideY, guideH) : narrowCrop;
+  const narrowCrop = makeCrop(narrowX, narrowY, narrowW, narrowH);
+  const guideCrop = options.mode === "camera" ? makeCrop(guideX, guideY, guideW, guideH) : narrowCrop;
+
   const recognize = async (image: HTMLCanvasElement) => {
     const result = await worker.recognize(image);
     const text = String(result.data.text ?? "");
