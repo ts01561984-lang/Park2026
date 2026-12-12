@@ -84,7 +84,7 @@ function Index() {
       setConsecutiveOcrErrors(c => c + 1);
       setOcrStatus({ phase: "error", message: `OCR 引擎載入或辨識失敗${detail ? `（${detail}）` : ""}，請按「重試引擎」、改用「上傳照片測試」或手動輸入車號。` });
     } finally { setIsProcessingOcr(false); }
-  }, [ocrConfig]);
+  }, [ocrConfig, plateInput]);
 
   const handleRetryOcr = useCallback(() => {
     setConsecutiveOcrErrors(0); setOcrStatus({ phase: "idle", message: "準備重新載入 OCR 引擎…" }); void terminateOcrWorker();
