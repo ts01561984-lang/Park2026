@@ -74,6 +74,7 @@ export async function runPlateOcrOnCanvas(
   canvas: HTMLCanvasElement, config: OcrAssetConfig,
   options: { mode: "camera" | "photo"; onStatus?: (status: OcrStatusUpdate) => void }
 ): Promise<OcrResult> {
+  const startedAt = performance.now();
   const worker = await getWorker(config, options.onStatus);
   options.onStatus?.({ phase: "recognizing", message: "正在校正車牌畫面並排除周圍干擾…" });
 
@@ -133,9 +134,10 @@ export async function runPlateOcrOnCanvas(
     cropCtx?.drawImage(chosenCrop, 0, 0, preview.width, preview.height);
   }
 
+  const elapsedSeconds = ((performance.now() - startedAt) / 1000).toFixed(2);
   const message = candidates.length
-    ? `找到 ${candidates.length} 個符合車牌格式的候選（本次辨識信心度 ${confidence}%）；請核對後再查詢。`
-    : "兩種辨識範圍都沒有找到完整車號；請讓車牌置中、靠近一些，或手動輸入。";
+    ? `找到 ${candidates.length} 個符合車牌格式的候選（信心度 ${confidence}%）；本次耗時 ${elapsedSeconds} 秒。`
+    : `未找到完整車號；本次耗時 ${elapsedSeconds} 秒，請調整位置或手動輸入。`;
   options.onStatus?.({ phase: "done", message });
   return {
     candidates,
