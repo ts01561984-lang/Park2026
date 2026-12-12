@@ -4,7 +4,7 @@ export function normalizePlate(value: string): string {
   return value.toUpperCase().replace(/[\s\-_.:：]/g, "").replace(/[^A-Z0-9]/g, "");
 }
 
-/** Taiwan plate layouts supported here: 2–3 letters followed by 4 digits, or the reverse. */
+/** Supported layouts include 2–3 letters plus 4 digits, 4 digits plus 2–3 letters, and 4 digits plus a letter-digit suffix. */
 export function isPlausibleTaiwanPlate(value: string): boolean {
   const plate = normalizePlate(value);
   return /^[A-Z]{2,3}\d{4}$/.test(plate) || /^\d{4}[A-Z]{2,3}$/.test(plate);
