@@ -67,6 +67,12 @@ describe("CSV 月租名單", () => {
     expect(extractPlateCandidates("6175-YR").map(item => item.plate)).toContain("6175YR");
   });
 
+  it("修正常見 OCR 英數混淆，例如 J 被讀成 5", () => {
+    const candidates = extractPlateCandidates("CC59532");
+    expect(candidates.map(item => item.plate)).toContain("CCJ9532");
+    expect(candidates.every(item => isPlausibleTaiwanPlate(item.plate))).toBe(true);
+  });
+
   it("忽略沒有英文字母或沒有數字的文字", () => {
     expect(extractPlateCandidates("1234567")).toHaveLength(0);
     expect(extractPlateCandidates("ABCDEFG")).toHaveLength(0);
