@@ -140,7 +140,6 @@ export function CameraScanner({ isProcessingOcr, ocrStatus, consecutiveOcrErrors
             if (video.videoWidth > 0 && video.videoHeight > 0) setCameraAspectRatio(`${video.videoWidth} / ${video.videoHeight}`);
           }} />
         : <div className="camera-placeholder"><Camera size={38}/><strong>使用手機後鏡頭掃描</strong><span>將車牌放在畫面中央，保持清晰與光線充足</span></div>}
-      {cameraOn && <div className="scan-guide"><span /></div>}
     </div>
     <div className="camera-controls">
       {!cameraOn
