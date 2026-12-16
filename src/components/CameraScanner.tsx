@@ -112,7 +112,7 @@ export function CameraScanner({ isProcessingOcr, ocrStatus, consecutiveOcrErrors
   }, [cameraOn]);
 
   useEffect(() => () => {
-    if (timerRef.current !== null) window.clearInterval(timerRef.current);
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
     streamRef.current?.getTracks().forEach(track => track.stop());
   }, []);
 
