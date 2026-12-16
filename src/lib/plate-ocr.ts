@@ -89,21 +89,10 @@ export async function runPlateOcrOnCanvas(
   const worker = await getWorker(config, options.onStatus);
   options.onStatus?.({ phase: "recognizing", message: "正在校正車牌畫面並排除周圍干擾…" });
 
-  // Camera OCR uses the same centered ROI as the visible scan guide:
-  // 65% of frame width x 38% of frame height (about one quarter of the frame).
-  // The fallback expands the ROI if the plate is slightly displaced.
-  const guideX = options.mode === "camera" ? Math.round(canvas.width * 0.10) : 0;
-  const guideY = options.mode === "camera" ? Math.round(canvas.height * 0.24) : 0;
-  const guideW = options.mode === "camera" ? Math.round(canvas.width * 0.80) : canvas.width;
-  const guideH = options.mode === "camera" ? Math.round(canvas.height * 0.52) : canvas.height;
-  const narrowX = options.mode === "camera" ? Math.round(canvas.width * 0.175) : 0;
-  const narrowY = options.mode === "camera" ? Math.round(canvas.height * 0.31) : 0;
-  const narrowW = options.mode === "camera" ? Math.round(canvas.width * 0.65) : canvas.width;
-  const narrowH = options.mode === "camera" ? Math.round(canvas.height * 0.38) : canvas.height;
-
+  // Scan the entire camera frame. The visual guide was removed, so OCR must
+  // not retain the old center-only crop that could miss plates near the edges.
+  // Sparse-text mode is more tolerant of plates at different positions.
   const makeCrop = (sx: number, sy: number, sw: number, sh: number) => {
-    // Keep camera crops large enough for plate characters without feeding
-    // unnecessarily huge bitmaps to Tesseract on mobile devices.
     const scale = options.mode === "camera"
       ? Math.min(1.5, 1400 / Math.max(sw, sh))
       : Math.min(2, 1800 / Math.max(sw, sh));
@@ -119,15 +108,10 @@ export async function runPlateOcrOnCanvas(
     return processed;
   };
 
-  const narrowCrop = makeCrop(narrowX, narrowY, narrowW, narrowH);
-  // Build the larger fallback crop only when the first OCR pass needs it.
-  // Creating and filtering this second canvas on every frame wastes mobile CPU.
+  const fullFrameCrop = makeCrop(0, 0, canvas.width, canvas.height);
 
   const recognize = async (image: HTMLCanvasElement, pageSegMode: 7 | 11) => {
-    // A single text line is best for the tight plate ROI; sparse-text mode is
-    // more tolerant when the plate is tilted or shifted inside the wider ROI.
-    // Tesseract keeps parameters on the worker. Avoid a redundant parameter
-    // round-trip on every camera frame; only switch when the fallback mode changes.
+    // Tesseract keeps parameters on the worker. Only switch when the mode changes.
     if (workerPageSegMode !== pageSegMode) {
       await worker.setParameters({ tessedit_pageseg_mode: pageSegMode as any });
       workerPageSegMode = pageSegMode;
@@ -138,21 +122,19 @@ export async function runPlateOcrOnCanvas(
     return { text, confidence, candidates: extractPlateCandidates(text).map(candidate => ({ ...candidate, confidence })) };
   };
 
-  options.onStatus?.({ phase: "recognizing", message: "第一階段：辨識車牌中央文字…" });
-  let chosenCrop = narrowCrop;
-  let recognized = await recognize(narrowCrop, 7);
+  options.onStatus?.({ phase: "recognizing", message: "正在掃描整個畫面尋找車牌…" });
+  let chosenCrop = fullFrameCrop;
+  let recognized = await recognize(fullFrameCrop, options.mode === "camera" ? 11 : 7);
 
-  // Do not stop at a weak, possibly noisy match. Retry the wider guide when
-  // the tight crop has no complete plate OR its OCR confidence is low.
+  // Retry the same full frame with single-line mode; never fall back to a
+  // center-only region, so a plate anywhere in the preview remains eligible.
   if ((recognized.candidates.length === 0 || recognized.confidence < 45)
     && options.mode === "camera") {
-    options.onStatus?.({ phase: "recognizing", message: "中央辨識結果不夠清楚，正在擴大範圍再次辨識…" });
-    const guideCrop = makeCrop(guideX, guideY, guideW, guideH);
-    const wider = await recognize(guideCrop, 11);
-    if (wider.candidates.length > 0
-      && (recognized.candidates.length === 0 || wider.confidence > recognized.confidence)) {
-      chosenCrop = guideCrop;
-      recognized = wider;
+    options.onStatus?.({ phase: "recognizing", message: "正在用第二種辨識模式重新掃描整個畫面…" });
+    const alternate = await recognize(fullFrameCrop, 7);
+    if (alternate.candidates.length > 0
+      && (recognized.candidates.length === 0 || alternate.confidence > recognized.confidence)) {
+      recognized = alternate;
     }
   }
 
