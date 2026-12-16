@@ -107,7 +107,10 @@ export async function runPlateOcrOnCanvas(
   const narrowCrop = makeCrop(narrowX, narrowY, narrowW, narrowH);
   const guideCrop = options.mode === "camera" ? makeCrop(guideX, guideY, guideW, guideH) : narrowCrop;
 
-  const recognize = async (image: HTMLCanvasElement) => {
+  const recognize = async (image: HTMLCanvasElement, pageSegMode: 7 | 11) => {
+    // A single text line is best for the tight plate ROI; sparse-text mode is
+    // more tolerant when the plate is tilted or shifted inside the wider ROI.
+    await worker.setParameters({ tessedit_pageseg_mode: pageSegMode as any });
     const result = await worker.recognize(image);
     const text = String(result.data.text ?? "");
     const confidence = Math.max(0, Math.min(100, Math.round(Number(result.data.confidence ?? 0))));
@@ -116,14 +119,19 @@ export async function runPlateOcrOnCanvas(
 
   options.onStatus?.({ phase: "recognizing", message: "第一階段：辨識車牌中央文字…" });
   let chosenCrop = narrowCrop;
-  let recognized = await recognize(narrowCrop);
+  let recognized = await recognize(narrowCrop, 7);
 
-  // If the narrow line misses a tilted or vertically displaced plate, retry
-  // against the full on-screen guide using Tesseract's sparse-text mode.
-  if (recognized.candidates.length === 0 && guideCrop !== narrowCrop && options.mode === "camera") {
-    options.onStatus?.({ phase: "recognizing", message: "中央辨識未找到完整車號，正在擴大範圍再次辨識…" });
-    chosenCrop = guideCrop;
-    recognized = await recognize(guideCrop);
+  // Do not stop at a weak, possibly noisy match. Retry the wider guide when
+  // the tight crop has no complete plate OR its OCR confidence is low.
+  if ((recognized.candidates.length === 0 || recognized.confidence < 60)
+    && guideCrop !== narrowCrop && options.mode === "camera") {
+    options.onStatus?.({ phase: "recognizing", message: "中央辨識結果不夠清楚，正在擴大範圍再次辨識…" });
+    const wider = await recognize(guideCrop, 11);
+    if (wider.candidates.length > 0
+      && (recognized.candidates.length === 0 || wider.confidence > recognized.confidence)) {
+      chosenCrop = guideCrop;
+      recognized = wider;
+    }
   }
 
   const candidates = recognized.candidates;
