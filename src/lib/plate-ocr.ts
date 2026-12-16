@@ -102,21 +102,26 @@ export async function runPlateOcrOnCanvas(
   const narrowH = options.mode === "camera" ? Math.round(canvas.height * 0.38) : canvas.height;
 
   const makeCrop = (sx: number, sy: number, sw: number, sh: number) => {
-    const scale = Math.min(2, 1800 / Math.max(sw, sh));
+    // Keep camera crops large enough for plate characters without feeding
+    // unnecessarily huge bitmaps to Tesseract on mobile devices.
+    const scale = options.mode === "camera"
+      ? Math.min(1.5, 1400 / Math.max(sw, sh))
+      : Math.min(2, 1800 / Math.max(sw, sh));
     const processed = document.createElement("canvas");
     processed.width = Math.max(1, Math.round(sw * scale));
     processed.height = Math.max(1, Math.round(sh * scale));
     const ctx = processed.getContext("2d");
     if (!ctx) throw new Error("無法建立影像畫布");
     ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = "high";
-    ctx.filter = "grayscale(1) contrast(1.8)";
+    ctx.imageSmoothingQuality = options.mode === "camera" ? "medium" : "high";
+    ctx.filter = "grayscale(1) contrast(1.7)";
     ctx.drawImage(canvas, sx, sy, sw, sh, 0, 0, processed.width, processed.height);
     return processed;
   };
 
   const narrowCrop = makeCrop(narrowX, narrowY, narrowW, narrowH);
-  const guideCrop = options.mode === "camera" ? makeCrop(guideX, guideY, guideW, guideH) : narrowCrop;
+  // Build the larger fallback crop only when the first OCR pass needs it.
+  // Creating and filtering this second canvas on every frame wastes mobile CPU.
 
   const recognize = async (image: HTMLCanvasElement, pageSegMode: 7 | 11) => {
     // A single text line is best for the tight plate ROI; sparse-text mode is
@@ -139,9 +144,10 @@ export async function runPlateOcrOnCanvas(
 
   // Do not stop at a weak, possibly noisy match. Retry the wider guide when
   // the tight crop has no complete plate OR its OCR confidence is low.
-  if ((recognized.candidates.length === 0 || recognized.confidence < 60)
-    && guideCrop !== narrowCrop && options.mode === "camera") {
+  if ((recognized.candidates.length === 0 || recognized.confidence < 45)
+    && options.mode === "camera") {
     options.onStatus?.({ phase: "recognizing", message: "中央辨識結果不夠清楚，正在擴大範圍再次辨識…" });
+    const guideCrop = makeCrop(guideX, guideY, guideW, guideH);
     const wider = await recognize(guideCrop, 11);
     if (wider.candidates.length > 0
       && (recognized.candidates.length === 0 || wider.confidence > recognized.confidence)) {
