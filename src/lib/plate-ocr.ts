@@ -45,7 +45,7 @@ async function getWorker(config: OcrAssetConfig, onStatus?: (status: OcrStatusUp
   if (workerPromise && workerConfigKey === key) return workerPromise;
   if (workerPromise) await terminateOcrWorker();
   workerConfigKey = key;
-  workerPromise = (async () => {
+  const pendingWorker = (async () => {
     onStatus?.({ phase: "loading", message: "正在載入 OCR 引擎與英文辨識模型…" });
     const tesseract = await import("tesseract.js");
     const options: Record<string, unknown> = {
@@ -67,7 +67,16 @@ async function getWorker(config: OcrAssetConfig, onStatus?: (status: OcrStatusUp
     });
     return worker;
   })();
-  return workerPromise;
+  workerPromise = pendingWorker;
+  // A failed download or worker startup must not poison every later scan.
+  // Clear only this failed promise so a retry can create a fresh worker.
+  pendingWorker.catch(() => {
+    if (workerPromise === pendingWorker) {
+      workerPromise = null;
+      workerConfigKey = "";
+    }
+  });
+  return pendingWorker;
 }
 
 export async function runPlateOcrOnCanvas(
