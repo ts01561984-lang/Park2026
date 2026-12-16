@@ -12,6 +12,7 @@ export type OcrResult = {
 const CONFIG_KEY = "park2026.ocr-assets.v1";
 let workerPromise: Promise<any> | null = null;
 let workerConfigKey = "";
+let workerPageSegMode: 7 | 11 | null = null;
 
 export function loadOcrAssetConfig(): OcrAssetConfig {
   const defaults = { workerPath: "", corePath: "", langPath: "" };
@@ -65,6 +66,7 @@ async function getWorker(config: OcrAssetConfig, onStatus?: (status: OcrStatusUp
       tessedit_pageseg_mode: 7 as any,
       preserve_interword_spaces: "1"
     });
+    workerPageSegMode = 7;
     return worker;
   })();
   workerPromise = pendingWorker;
@@ -119,7 +121,12 @@ export async function runPlateOcrOnCanvas(
   const recognize = async (image: HTMLCanvasElement, pageSegMode: 7 | 11) => {
     // A single text line is best for the tight plate ROI; sparse-text mode is
     // more tolerant when the plate is tilted or shifted inside the wider ROI.
-    await worker.setParameters({ tessedit_pageseg_mode: pageSegMode as any });
+    // Tesseract keeps parameters on the worker. Avoid a redundant parameter
+    // round-trip on every camera frame; only switch when the fallback mode changes.
+    if (workerPageSegMode !== pageSegMode) {
+      await worker.setParameters({ tessedit_pageseg_mode: pageSegMode as any });
+      workerPageSegMode = pageSegMode;
+    }
     const result = await worker.recognize(image);
     const text = String(result.data.text ?? "");
     const confidence = Math.max(0, Math.min(100, Math.round(Number(result.data.confidence ?? 0))));
@@ -170,6 +177,6 @@ export async function runPlateOcrOnCanvas(
 export async function terminateOcrWorker(): Promise<void> {
   if (!workerPromise) return;
   const promise = workerPromise;
-  workerPromise = null; workerConfigKey = "";
+  workerPromise = null; workerConfigKey = ""; workerPageSegMode = null;
   try { const worker = await promise; await worker.terminate(); } catch { /* ignore load failures */ }
 }
