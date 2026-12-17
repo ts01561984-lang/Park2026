@@ -1,5 +1,6 @@
-const CACHE = "park2026-shell-v1";
-const SHELL = ["/", "/index.html", "/manifest.webmanifest"];
+const CACHE = "park2026-shell-v2";
+const APP_BASE = new URL("./", self.registration.scope).pathname;
+const SHELL = [APP_BASE, `${APP_BASE}index.html`, `${APP_BASE}manifest.webmanifest`];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)));
   self.skipWaiting();
