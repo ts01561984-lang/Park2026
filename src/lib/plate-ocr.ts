@@ -157,7 +157,7 @@ export async function runPlateOcrOnCanvas(
   options.onStatus?.({ phase: "done", message });
   return {
     candidates,
-    crops: preview ? [{ dataUrl: preview.toDataURL("image/jpeg", 0.72), label: chosenCrop === narrowCrop ? "中央車牌裁切預覽" : "擴大車牌框裁切預覽" }] : [],
+    crops: preview ? [{ dataUrl: preview.toDataURL("image/jpeg", 0.72), label: "完整畫面辨識預覽" }] : [],
     rawTextCombined: text,
     assetSource: config.workerPath.trim() && config.corePath.trim() && config.langPath.trim() ? "local" : "online-fallback"
   };
