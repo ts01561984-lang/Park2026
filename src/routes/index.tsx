@@ -54,11 +54,11 @@ function Index() {
       if (source === "photo") {
         cameraCandidateStreakRef.current = { plate: "", count: 0 };
         cameraMissStreakRef.current = 0;
-        if (best && best.confidence >= 45 && !userEditedPlateRef.current) {
+        if (best && !userEditedPlateRef.current) {
           setPlateInput(best.plate);
           setLookupResult(null);
         }
-      } else if (best && best.confidence >= 45) {
+      } else if (best) {
         cameraMissStreakRef.current = 0;
         const previous = cameraCandidateStreakRef.current;
         const count = previous.plate === best.plate ? previous.count + 1 : 1;
