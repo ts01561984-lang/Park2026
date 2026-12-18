@@ -35,6 +35,7 @@ function Index() {
   const userEditedPlateRef = useRef(false);
   const cameraCandidateStreakRef = useRef({ plate: "", count: 0 });
   const cameraMissStreakRef = useRef(0);
+  const lastAutoSavedPlateRef = useRef("");
 
   useEffect(() => {
     setSavedRoster(loadSavedRoster());
@@ -43,6 +44,19 @@ function Index() {
   }, []);
 
   const activeRecords = useDemo ? DEMO_RECORDS : (savedRoster?.records ?? []);
+
+  const recordLookup = useCallback((value: string) => {
+    const result = lookupPlate(value, activeRecords);
+    const scannedAt = new Date().toISOString();
+    const effectiveSpace = spaceNumber.trim() || result.record?.spaceNumber || "";
+    const enriched: PlateLookupResult = { ...result, scannedAt, spaceNumber: effectiveSpace };
+    setLookupResult(enriched);
+    const entry: ScanLogEntry = { id: `${scannedAt}-${result.normalizedPlate}`, plate: result.normalizedPlate, status: result.status, label: result.label, spaceNumber: effectiveSpace, scannedAt, isDemoMode: useDemo };
+    if (result.normalizedPlate) {
+      setScanHistory(prev => { const next = [entry, ...prev].slice(0, 50); saveScanHistory(next); return next; });
+    }
+    userEditedPlateRef.current = false;
+  }, [activeRecords, spaceNumber, useDemo]);
 
   const handleRunOcr = useCallback(async (canvas: HTMLCanvasElement, source: "camera" | "photo" = "camera") => {
     setIsProcessingOcr(true);
@@ -54,9 +68,12 @@ function Index() {
       if (source === "photo") {
         cameraCandidateStreakRef.current = { plate: "", count: 0 };
         cameraMissStreakRef.current = 0;
-        if (best && !userEditedPlateRef.current) {
+        if (best && best.confidence >= 55) {
           setPlateInput(best.plate);
-          setLookupResult(null);
+          recordLookup(best.plate);
+          lastAutoSavedPlateRef.current = best.plate;
+        } else if (best) {
+          setOcrStatus({ phase: "done", message: "有辨識候選，但信心度不足；暫不自動存檔，避免錯誤車號進入紀錄。" });
         }
       } else if (best) {
         cameraMissStreakRef.current = 0;
@@ -64,18 +81,24 @@ function Index() {
         const count = previous.plate === best.plate ? previous.count + 1 : 1;
         cameraCandidateStreakRef.current = { plate: best.plate, count };
         // Require the same complete plate in two processed frames before auto-fill.
-        if (count >= 2 && !userEditedPlateRef.current) {
-          if (plateInput !== best.plate) setLookupResult(null);
+        if (count >= 2 && best.confidence >= 55) {
           setPlateInput(best.plate);
+          if (lastAutoSavedPlateRef.current !== best.plate) {
+            recordLookup(best.plate);
+            lastAutoSavedPlateRef.current = best.plate;
+          }
+        } else if (count >= 2 && best.confidence < 55) {
+          setOcrStatus({ phase: "done", message: "車牌候選信心度不足，暫不自動存檔；請靠近車牌或改善光線。" });
         }
       } else {
         cameraCandidateStreakRef.current = { plate: "", count: 0 };
         if (source === "camera") {
           cameraMissStreakRef.current += 1;
           // A low-confidence candidate is also a miss: never keep the prior car's plate.
-          if (cameraMissStreakRef.current >= 2 && !userEditedPlateRef.current) {
+          if (cameraMissStreakRef.current >= 2) {
             setPlateInput("");
             setLookupResult(null);
+            lastAutoSavedPlateRef.current = "";
           }
         }
       }
@@ -84,7 +107,7 @@ function Index() {
       setConsecutiveOcrErrors(c => c + 1);
       setOcrStatus({ phase: "error", message: `OCR 引擎載入或辨識失敗${detail ? `（${detail}）` : ""}，請按「重試引擎」、改用「上傳照片測試」或手動輸入車號。` });
     } finally { setIsProcessingOcr(false); }
-  }, [ocrConfig, plateInput]);
+  }, [ocrConfig, recordLookup]);
 
   const handleRetryOcr = useCallback(() => {
     setConsecutiveOcrErrors(0); setOcrStatus({ phase: "idle", message: "準備重新載入 OCR 引擎…" }); void terminateOcrWorker();
@@ -100,17 +123,7 @@ function Index() {
     }
   }, [handleRunOcr]);
 
-  const handleConfirmLookup = () => {
-    const result = lookupPlate(plateInput, activeRecords);
-    const scannedAt = new Date().toISOString();
-    const effectiveSpace = spaceNumber.trim() || result.record?.spaceNumber || "";
-    const enriched: PlateLookupResult = { ...result, scannedAt, spaceNumber: effectiveSpace };
-    setLookupResult(enriched); userEditedPlateRef.current = false;
-    if (result.normalizedPlate) {
-      const entry: ScanLogEntry = { id: `${scannedAt}-${result.normalizedPlate}`, plate: result.normalizedPlate, status: result.status, label: result.label, spaceNumber: effectiveSpace, scannedAt, isDemoMode: useDemo };
-      setScanHistory(prev => { const next = [entry, ...prev].slice(0, 50); saveScanHistory(next); return next; });
-    }
-  };
+  const handleConfirmLookup = () => recordLookup(plateInput);
 
   const handleImportSuccess = (result: CsvImportResult) => {
     saveRoster(result); setSavedRoster(result); setUseDemo(false); setLookupResult(null);
@@ -137,7 +150,7 @@ function Index() {
           <li>在「本機月租名單（CSV）」手動匯入本機 CSV，或切換展示資料試用。</li>
           <li>點選「開啟相機掃描」（需 HTTPS 與允許相機權限），將後鏡頭對準車牌。</li>
           <li>光線不足或 OCR 引擎無法連線時，可上傳照片測試或手動輸入車號，並選填車格號碼。</li>
-          <li>確認候選車號無誤後，按「確認並查詢月租名單」，查看狀態並寫入掃描紀錄。</li>
+          <li>車牌連續辨識成功後，系統會自動查詢月租名單並寫入掃描紀錄。</li>
         </ol>
       </details>
     </main>
