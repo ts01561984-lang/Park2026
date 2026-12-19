@@ -126,16 +126,44 @@ export async function runPlateOcrOnCanvas(
   let chosenCrop = fullFrameCrop;
   let recognized = await recognize(fullFrameCrop, options.mode === "camera" ? 11 : 7);
 
-  // Retry the same full frame with single-line mode; never fall back to a
-  // center-only region, so a plate anywhere in the preview remains eligible.
-  if ((recognized.candidates.length === 0 || recognized.confidence < 45)
+  // First retry the complete frame in single-line mode. If the plate is too
+  // small to read at full-frame scale, inspect overlapping enlarged regions.
+  if ((recognized.candidates.length === 0 || recognized.confidence < 55)
     && options.mode === "camera") {
-    options.onStatus?.({ phase: "recognizing", message: "正在用第二種辨識模式重新掃描整個畫面…" });
+    options.onStatus?.({ phase: "recognizing", message: "整張畫面不夠清楚，正在放大分區重新辨識…" });
     const alternate = await recognize(fullFrameCrop, 7);
     if (alternate.candidates.length > 0
       && (recognized.candidates.length === 0 || alternate.confidence > recognized.confidence)) {
       recognized = alternate;
     }
+  }
+
+  if (recognized.candidates.length === 0 && options.mode === "camera") {
+    const overlapX = Math.round(canvas.width * 0.08);
+    const overlapY = Math.round(canvas.height * 0.08);
+    const halfW = Math.ceil(canvas.width / 2) + overlapX;
+    const halfH = Math.ceil(canvas.height / 2) + overlapY;
+    const regions = [
+      [0, 0, halfW, halfH],
+      [canvas.width - halfW, 0, halfW, halfH],
+      [0, canvas.height - halfH, halfW, halfH],
+      [canvas.width - halfW, canvas.height - halfH, halfW, halfH]
+    ] as const;
+    let best = recognized;
+    let bestCrop = fullFrameCrop;
+    for (let index = 0; index < regions.length; index++) {
+      const [sx, sy, sw, sh] = regions[index];
+      const region = makeCrop(sx, sy, sw, sh);
+      options.onStatus?.({ phase: "recognizing", message: `正在放大掃描第 ${index + 1}／4 區域…` });
+      const result = await recognize(region, 11);
+      if (result.candidates.length > 0
+        && (best.candidates.length === 0 || result.confidence > best.confidence)) {
+        best = result;
+        bestCrop = region;
+      }
+    }
+    recognized = best;
+    chosenCrop = bestCrop;
   }
 
   const candidates = recognized.candidates;
