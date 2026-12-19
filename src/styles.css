@@ -104,9 +104,9 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 
 /* Park2026: reduce the live scan preview to roughly half its previous height. */
 .camera-frame {
-  height: 150px;
-  min-height: 90px;
-  max-height: 150px;
+  height: 100px;
+  min-height: 100px;
+  max-height: 100px;
   aspect-ratio: auto;
 }
 .camera-frame video {
