@@ -18,7 +18,6 @@ export function CameraScanner({ isProcessingOcr, ocrStatus, consecutiveOcrErrors
   const processingRef = useRef(false);
   const captureRef = useRef(onCaptureFrame);
   const [cameraOn, setCameraOn] = useState(false);
-  const [cameraAspectRatio, setCameraAspectRatio] = useState("4 / 3");
   const [cameraError, setCameraError] = useState("");
   const [zoom, setZoom] = useState(1);
   const [zoomRange, setZoomRange] = useState<{ min: number; max: number; step: number } | null>(null);
@@ -133,12 +132,9 @@ export function CameraScanner({ isProcessingOcr, ocrStatus, consecutiveOcrErrors
 
   return <section className="panel scanner-panel">
     <div className="section-heading"><div><span className="eyebrow">LIVE CAMERA</span><h2>車牌即時掃描</h2></div><span className={cameraOn ? "live-dot" : "muted-dot"}>{cameraOn ? "相機已開啟" : "相機待命"}</span></div>
-    <div className="camera-frame" style={{ aspectRatio: cameraAspectRatio }}>
+    <div className="camera-frame">
       {cameraOn
-        ? <video ref={videoRef} autoPlay muted playsInline onLoadedMetadata={event => {
-            const video = event.currentTarget;
-            if (video.videoWidth > 0 && video.videoHeight > 0) setCameraAspectRatio(`${video.videoWidth} / ${video.videoHeight}`);
-          }} />
+        ? <video ref={videoRef} autoPlay muted playsInline />
         : <div className="camera-placeholder"><Camera size={38}/><strong>使用手機後鏡頭掃描</strong><span>將車牌放在畫面中央，保持清晰與光線充足</span></div>}
     </div>
     <div className="camera-controls">
