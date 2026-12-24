@@ -49,8 +49,12 @@ export function CameraScanner({ isProcessingOcr, ocrStatus, consecutiveOcrErrors
       const track = stream.getVideoTracks()[0];
       const capabilities = ((track as any).getCapabilities?.() ?? {}) as any;
       if (capabilities.zoom) {
-        setZoomRange({ min: capabilities.zoom.min ?? 1, max: capabilities.zoom.max ?? 1, step: capabilities.zoom.step ?? 0.1 });
-        setZoom(capabilities.zoom.min ?? 1);
+        const minZoom = capabilities.zoom.min ?? 1;
+        const maxZoom = capabilities.zoom.max ?? 1;
+        const initialZoom = Math.min(maxZoom, Math.max(minZoom, 1.5));
+        setZoomRange({ min: minZoom, max: maxZoom, step: capabilities.zoom.step ?? 0.1 });
+        setZoom(initialZoom);
+        try { await track.applyConstraints({ advanced: [{ zoom: initialZoom } as any] }); } catch { /* Keep browser-reported zoom value when constraint application is unavailable. */ }
       } else setZoomRange(null);
       setTorchSupported(Boolean(capabilities.torch));
       try { await track.applyConstraints({ advanced: [{ focusMode: "continuous" } as any] }); }
