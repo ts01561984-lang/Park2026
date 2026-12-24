@@ -87,6 +87,7 @@ export async function runPlateOcrOnCanvas(
   options: { mode: "camera" | "photo"; onStatus?: (status: OcrStatusUpdate) => void }
 ): Promise<OcrResult> {
   const startedAt = performance.now();
+  if (options.mode === "photo") cameraWeakFrameCount = 0;
   const worker = await getWorker(config, options.onStatus);
   options.onStatus?.({ phase: "recognizing", message: "正在校正車牌畫面並排除周圍干擾…" });
 
