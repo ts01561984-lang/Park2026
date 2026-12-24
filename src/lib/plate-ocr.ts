@@ -13,6 +13,7 @@ const CONFIG_KEY = "park2026.ocr-assets.v1";
 let workerPromise: Promise<any> | null = null;
 let workerConfigKey = "";
 let workerPageSegMode: 7 | 11 | null = null;
+let cameraWeakFrameCount = 0;
 
 export function loadOcrAssetConfig(): OcrAssetConfig {
   const defaults = { workerPath: "", corePath: "", langPath: "" };
@@ -93,9 +94,10 @@ export async function runPlateOcrOnCanvas(
   // not retain the old center-only crop that could miss plates near the edges.
   // Sparse-text mode is more tolerant of plates at different positions.
   const makeCrop = (sx: number, sy: number, sw: number, sh: number, threshold = false) => {
+    // Avoid upscaling every live frame: it adds CPU cost but no real image detail.
     const scale = options.mode === "camera"
-      ? Math.min(1.8, 1600 / Math.max(sw, sh))
-      : Math.min(2.2, 2000 / Math.max(sw, sh));
+      ? Math.min(1.15, 1280 / Math.max(sw, sh))
+      : Math.min(1.8, 1800 / Math.max(sw, sh));
     const processed = document.createElement("canvas");
     processed.width = Math.max(1, Math.round(sw * scale));
     processed.height = Math.max(1, Math.round(sh * scale));
@@ -156,10 +158,17 @@ export async function runPlateOcrOnCanvas(
   let chosenCrop = fullFrameCrop;
   let recognized = await recognize(fullFrameCrop, options.mode === "camera" ? 11 : 7);
 
-  // Weak full-frame results get a second pass with adaptive black/white
-  // thresholding. This helps reflective plates, shadows and uneven lighting.
-  if ((recognized.candidates.length === 0 || recognized.confidence < 65)
-    && options.mode === "camera") {
+  // Run the expensive recovery passes only after repeated weak camera frames.
+  const cameraNeedsDeepScan = options.mode === "camera"
+    && (recognized.candidates.length === 0 || recognized.confidence < 65);
+  if (options.mode === "camera" && !cameraNeedsDeepScan) cameraWeakFrameCount = 0;
+  if (cameraNeedsDeepScan) cameraWeakFrameCount += 1;
+  const shouldDeepScanCamera = options.mode === "camera" && cameraWeakFrameCount >= 3;
+  if (shouldDeepScanCamera) cameraWeakFrameCount = 0;
+
+  // Adaptive thresholding helps reflective plates and uneven lighting, but
+  // is intentionally skipped on the first two weak frames for better speed.
+  if (shouldDeepScanCamera) {
     options.onStatus?.({ phase: "recognizing", message: "正在強化明暗對比，重新辨識車牌…" });
     const enhancedCrop = makeCrop(0, 0, canvas.width, canvas.height, true);
     const enhanced = await recognize(enhancedCrop, 11);
@@ -180,7 +189,7 @@ export async function runPlateOcrOnCanvas(
 
   // Do not stop after a weak guess: enlarge four overlapping areas when
   // the complete frame has no plate or only a low-confidence candidate.
-  if ((recognized.candidates.length === 0 || recognized.confidence < 65) && options.mode === "camera") {
+  if (shouldDeepScanCamera && (recognized.candidates.length === 0 || recognized.confidence < 65)) {
     const overlapX = Math.round(canvas.width * 0.08);
     const overlapY = Math.round(canvas.height * 0.08);
     const halfW = Math.ceil(canvas.width / 2) + overlapX;
