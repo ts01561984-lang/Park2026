@@ -25,6 +25,7 @@ function Index() {
   const [ocrStatus, setOcrStatus] = useState<OcrStatusUpdate>({ phase: "idle", message: "待命" });
   const [consecutiveOcrErrors, setConsecutiveOcrErrors] = useState(0);
   const [plateInput, setPlateInput] = useState("");
+  const [needsPhotoConfirmation, setNeedsPhotoConfirmation] = useState(false);
   const [spaceNumber, setSpaceNumber] = useState("");
   const [candidates, setCandidates] = useState<OcrPlateCandidate[]>([]);
   const [crops, setCrops] = useState<CropPreview[]>([]);
@@ -70,9 +71,10 @@ function Index() {
         cameraMissStreakRef.current = 0;
         if (best && best.confidence >= 55) {
           setPlateInput(best.plate);
-          recordLookup(best.plate);
-          lastAutoSavedPlateRef.current = best.plate;
+          setNeedsPhotoConfirmation(true);
+          setOcrStatus({ phase: "done", message: "照片辨識完成，請先核對車牌號碼，再按下方確認加入紀錄。" });
         } else if (best) {
+          setNeedsPhotoConfirmation(false);
           setOcrStatus({ phase: "done", message: "有辨識候選，但信心度不足；暫不自動存檔，避免錯誤車號進入紀錄。" });
         }
       } else if (best) {
@@ -82,6 +84,7 @@ function Index() {
         cameraCandidateStreakRef.current = { plate: best.plate, count };
         // Require the same complete plate in two processed frames before auto-fill.
         if (count >= 2 && best.confidence >= 55) {
+          setNeedsPhotoConfirmation(false);
           setPlateInput(best.plate);
           if (lastAutoSavedPlateRef.current !== best.plate) {
             recordLookup(best.plate);
@@ -120,7 +123,10 @@ function Index() {
     }
   }, [handleRunOcr]);
 
-  const handleConfirmLookup = () => recordLookup(plateInput);
+  const handleConfirmLookup = () => {
+    recordLookup(plateInput);
+    setNeedsPhotoConfirmation(false);
+  };
 
   const handleImportSuccess = (result: CsvImportResult) => {
     saveRoster(result); setSavedRoster(result); setUseDemo(false); setLookupResult(null);
@@ -136,7 +142,7 @@ function Index() {
     </header>
     <main className="mx-auto max-w-md space-y-4 px-4 py-4 pb-10">
       <CameraScanner isProcessingOcr={isProcessingOcr} ocrStatus={ocrStatus} consecutiveOcrErrors={consecutiveOcrErrors} onRetryOcr={handleRetryOcr} onCaptureFrame={(canvas, source) => handleRunOcr(canvas, source)} onPhotoFile={handlePhotoFile} />
-      <OcrReviewPanel plateInput={plateInput} onPlateInputChange={val => { userEditedPlateRef.current = val.trim().length > 0; setPlateInput(val); }} spaceNumber={spaceNumber} onSpaceNumberChange={setSpaceNumber} candidates={candidates} crops={crops} rawText={rawText} assetSource={assetSource} onConfirmLookup={handleConfirmLookup} />
+      <OcrReviewPanel plateInput={plateInput} onPlateInputChange={val => { userEditedPlateRef.current = val.trim().length > 0; setPlateInput(val); setNeedsPhotoConfirmation(false); }} spaceNumber={spaceNumber} onSpaceNumberChange={setSpaceNumber} candidates={candidates} crops={crops} rawText={rawText} assetSource={assetSource} needsPhotoConfirmation={needsPhotoConfirmation} onConfirmLookup={handleConfirmLookup} />
       {lookupResult && <LookupResultCard result={lookupResult} isDemoMode={useDemo} />}
       <ScanHistoryPanel entries={scanHistory} onDelete={id => { setScanHistory(prev => { const next = prev.filter(entry => entry.id !== id); saveScanHistory(next); return next; }); }} onClear={() => { clearScanHistory(); setScanHistory([]); }} />
       <CsvManager savedRoster={savedRoster} useDemo={useDemo} onToggleDemo={demo => { setUseDemo(demo); setLookupResult(null); }} onImportSuccess={handleImportSuccess} onClearRoster={handleClearRoster} />
