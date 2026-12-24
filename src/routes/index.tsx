@@ -95,11 +95,8 @@ function Index() {
         if (source === "camera") {
           cameraMissStreakRef.current += 1;
           // A low-confidence candidate is also a miss: never keep the prior car's plate.
-          if (cameraMissStreakRef.current >= 2) {
-            setPlateInput("");
-            setLookupResult(null);
-            lastAutoSavedPlateRef.current = "";
-          }
+          // Keep the last recognized plate and lookup result visible when later frames miss.
+          // A new confirmed plate will replace it; a transient OCR miss must not erase it.
         }
       }
     } catch (err) {
