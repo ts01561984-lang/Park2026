@@ -67,6 +67,7 @@ function Index() {
       setCandidates(res.candidates); setCrops(res.crops); setRawText(res.rawTextCombined); setAssetSource(res.assetSource);
       const best = res.candidates[0];
       if (source === "photo") {
+        setNeedsPhotoConfirmation(false);
         cameraCandidateStreakRef.current = { plate: "", count: 0 };
         cameraMissStreakRef.current = 0;
         if (best && best.confidence >= 55) {
