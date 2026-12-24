@@ -27,7 +27,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .live-dot { color:#087443; background:#e9f9f0; }
 .live-dot:before { content:""; width:7px; height:7px; border-radius:50%; background:#16a36a; }
 .muted-dot { background:#f1f5f9; color:#64748b; }
-.camera-frame { position:relative; width:50%; max-width:180px; margin-inline:auto; height:100px !important; min-height:100px !important; max-height:100px !important; aspect-ratio:auto !important; overflow:hidden; border-radius:14px; background:#101827; display:flex; align-items:center; justify-content:center; }
+.camera-frame { position:relative; width:45%; max-width:140px; margin-inline:auto; height:80px !important; min-height:80px !important; max-height:80px !important; aspect-ratio:auto !important; overflow:hidden; border-radius:14px; background:#101827; display:flex; align-items:center; justify-content:center; }
 .camera-frame video { width:100%; height:100%; object-fit:cover; position:absolute; inset:0; }
 .camera-placeholder { display:flex; flex-direction:column; align-items:center; gap:8px; padding:22px; text-align:center; color:#cbd5e1; }
 .camera-placeholder strong { color:#fff; font-size:14px; }
@@ -102,10 +102,10 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   .camera-controls .btn { flex:1 1 auto; }
 }
 
-/* Compact only the OUTER white scanner card. Keep inner camera preview at 100px. */
+/* Reduce the outer scanner card and the inner camera preview together. */
 .scanner-panel {
-  width: calc(100% - 36px);
-  max-width: 340px;
+  width: calc(100% - 72px);
+  max-width: 280px;
   margin-inline: auto;
   padding: 8px;
   border-radius: 13px;
@@ -117,5 +117,5 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .scanner-panel .hint { margin-top: 5px; font-size: 10px; }
 .scanner-panel .ocr-status { margin-top: 7px; padding: 6px; font-size: 10px; }
 @media (max-width: 380px) {
-  .scanner-panel { width: calc(100% - 28px); padding: 7px; }
+  .scanner-panel { width: calc(100% - 56px); padding: 7px; }
 }
