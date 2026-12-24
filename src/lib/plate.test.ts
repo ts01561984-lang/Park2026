@@ -24,6 +24,18 @@ describe("Taiwan license plate OCR parsing", () => {
     expect(candidates.map(item => item.plate)).toContain("ABC1234");
   });
 
+  it("repairs B and 8 confusion only in a letter position", () => {
+    expect(extractPlateCandidates("1234A8").map(item => item.plate)).toContain("1234AB");
+  });
+
+  it("repairs O and 0 confusion only in a digit position", () => {
+    expect(extractPlateCandidates("O234AB").map(item => item.plate)).toContain("0234AB");
+  });
+
+  it("does not extract a plate embedded in a longer alphanumeric string", () => {
+    expect(extractPlateCandidates("ABC1234XYZ")).toEqual([]);
+  });
+
   it("does not combine fragments across separate lines", () => {
     expect(extractPlateCandidates("ABC\n1234")).toEqual([]);
   });
