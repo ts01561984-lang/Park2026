@@ -138,7 +138,7 @@ function Index() {
       <CameraScanner isProcessingOcr={isProcessingOcr} ocrStatus={ocrStatus} consecutiveOcrErrors={consecutiveOcrErrors} onRetryOcr={handleRetryOcr} onCaptureFrame={(canvas, source) => handleRunOcr(canvas, source)} onPhotoFile={handlePhotoFile} />
       <OcrReviewPanel plateInput={plateInput} onPlateInputChange={val => { userEditedPlateRef.current = val.trim().length > 0; setPlateInput(val); }} spaceNumber={spaceNumber} onSpaceNumberChange={setSpaceNumber} candidates={candidates} crops={crops} rawText={rawText} assetSource={assetSource} onConfirmLookup={handleConfirmLookup} />
       {lookupResult && <LookupResultCard result={lookupResult} isDemoMode={useDemo} />}
-      <ScanHistoryPanel entries={scanHistory} onClear={() => { clearScanHistory(); setScanHistory([]); }} />
+      <ScanHistoryPanel entries={scanHistory} onDelete={id => { setScanHistory(prev => { const next = prev.filter(entry => entry.id !== id); saveScanHistory(next); return next; }); }} onClear={() => { clearScanHistory(); setScanHistory([]); }} />
       <CsvManager savedRoster={savedRoster} useDemo={useDemo} onToggleDemo={demo => { setUseDemo(demo); setLookupResult(null); }} onImportSuccess={handleImportSuccess} onClearRoster={handleClearRoster} />
       <OcrSettingsPanel config={ocrConfig} onConfigChange={setOcrConfig} />
       <details className="rounded-xl border border-border bg-card p-4 text-xs text-muted-foreground">
