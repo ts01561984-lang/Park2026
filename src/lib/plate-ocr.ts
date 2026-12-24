@@ -164,7 +164,7 @@ export async function runPlateOcrOnCanvas(
     && (recognized.candidates.length === 0 || recognized.confidence < 65);
   if (options.mode === "camera" && !cameraNeedsDeepScan) cameraWeakFrameCount = 0;
   if (cameraNeedsDeepScan) cameraWeakFrameCount += 1;
-  const shouldDeepScanCamera = options.mode === "camera" && cameraWeakFrameCount >= 3;
+  const shouldDeepScanCamera = options.mode === "camera" && cameraWeakFrameCount >= 2;
   if (shouldDeepScanCamera) cameraWeakFrameCount = 0;
 
   // Adaptive thresholding helps reflective plates and uneven lighting, but
