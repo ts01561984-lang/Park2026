@@ -27,7 +27,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .live-dot { color:#087443; background:#e9f9f0; }
 .live-dot:before { content:""; width:7px; height:7px; border-radius:50%; background:#16a36a; }
 .muted-dot { background:#f1f5f9; color:#64748b; }
-.camera-frame { position:relative; width:100%; max-height:300px; min-height:180px; aspect-ratio:4/3; overflow:hidden; border-radius:14px; background:#101827; display:flex; align-items:center; justify-content:center; }
+.camera-frame { position:relative; width:100%; height:100px; min-height:100px; max-height:100px; aspect-ratio:auto; overflow:hidden; border-radius:14px; background:#101827; display:flex; align-items:center; justify-content:center; }
 .camera-frame video { width:100%; height:100%; object-fit:cover; position:absolute; inset:0; }
 .camera-placeholder { display:flex; flex-direction:column; align-items:center; gap:8px; padding:22px; text-align:center; color:#cbd5e1; }
 .camera-placeholder strong { color:#fff; font-size:14px; }
@@ -102,31 +102,20 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   .camera-controls .btn { flex:1 1 auto; }
 }
 
-/* Keep the camera preview readable; compact the OUTER scanner card instead. */
-.camera-frame {
-  height: 100px;
-  min-height: 100px;
-  max-height: 100px;
-  aspect-ratio: auto;
-}
-.camera-frame video {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-/* Compact the outer white scanner card, not the camera's inner scan area. */
+/* Compact only the OUTER white scanner card. Keep inner camera preview at 100px. */
 .scanner-panel {
-  width: calc(100% - 20px);
+  width: calc(100% - 36px);
+  max-width: 340px;
   margin-inline: auto;
-  padding: 10px;
-  border-radius: 14px;
+  padding: 8px;
+  border-radius: 13px;
 }
-.scanner-panel .section-heading { margin-bottom: 8px; }
-.scanner-panel .camera-controls { margin-top: 8px; gap: 6px; }
-.scanner-panel .btn { min-height: 38px; padding-inline: 10px; }
-.scanner-panel .hint { margin-top: 6px; }
-.scanner-panel .ocr-status { margin-top: 8px; padding: 7px; }
+.scanner-panel .section-heading { margin-bottom: 7px; }
+.scanner-panel .section-heading h2 { font-size: 16px; }
+.scanner-panel .camera-controls { margin-top: 7px; gap: 5px; }
+.scanner-panel .btn { min-height: 36px; padding-inline: 8px; font-size: 11px; }
+.scanner-panel .hint { margin-top: 5px; font-size: 10px; }
+.scanner-panel .ocr-status { margin-top: 7px; padding: 6px; font-size: 10px; }
 @media (max-width: 380px) {
-  .scanner-panel { width: calc(100% - 12px); padding: 9px; }
+  .scanner-panel { width: calc(100% - 28px); padding: 7px; }
 }
