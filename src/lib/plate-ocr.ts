@@ -216,6 +216,25 @@ export async function runPlateOcrOnCanvas(
     chosenCrop = bestCrop;
   }
 
+  // Photo uploads also get an adaptive threshold pass when the first OCR pass is weak.
+  // This brings photo handling closer to the camera pipeline without auto-saving guesses.
+  if ((recognized.candidates.length === 0 || recognized.confidence < 65) && options.mode === "photo") {
+    options.onStatus?.({ phase: "recognizing", message: "照片辨識結果較弱，正在強化明暗對比並重新辨識…" });
+    const enhancedPhoto = makeCrop(0, 0, canvas.width, canvas.height, true);
+    const enhanced = await recognize(enhancedPhoto, 7);
+    if (enhanced.candidates.length > 0 && (recognized.candidates.length === 0 || enhanced.confidence > recognized.confidence)) {
+      recognized = enhanced;
+      chosenCrop = enhancedPhoto;
+    }
+    if (recognized.candidates.length === 0 || recognized.confidence < 55) {
+      const sparseText = await recognize(enhancedPhoto, 11);
+      if (sparseText.candidates.length > 0 && (recognized.candidates.length === 0 || sparseText.confidence > recognized.confidence)) {
+        recognized = sparseText;
+        chosenCrop = enhancedPhoto;
+      }
+    }
+  }
+
   const candidates = recognized.candidates;
   const text = recognized.text;
   const confidence = recognized.confidence;
