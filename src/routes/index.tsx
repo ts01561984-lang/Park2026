@@ -64,7 +64,12 @@ function Index() {
     try {
       const res = await runPlateOcrOnCanvas(canvas, ocrConfig, { mode: source, onStatus: setOcrStatus });
       setConsecutiveOcrErrors(0);
-      setCandidates(res.candidates); setCrops(res.crops); setRawText(res.rawTextCombined); setAssetSource(res.assetSource);
+      // Keep the last visible OCR candidates when a later camera frame misses.
+      // A transient miss must never make a previously recognized plate disappear.
+      if (res.candidates.length > 0) setCandidates(res.candidates);
+      if (res.crops.length > 0) setCrops(res.crops);
+      if (res.rawTextCombined.trim()) setRawText(res.rawTextCombined);
+      setAssetSource(res.assetSource);
       const best = res.candidates[0];
       if (source === "photo") {
         setNeedsPhotoConfirmation(false);
@@ -83,16 +88,17 @@ function Index() {
         const previous = cameraCandidateStreakRef.current;
         const count = previous.plate === best.plate ? previous.count + 1 : 1;
         cameraCandidateStreakRef.current = { plate: best.plate, count };
-        // Require the same complete plate in two processed frames before auto-fill.
-        if (count >= 2 && best.confidence >= 55) {
+        // Only auto-add after two matching frames and a stronger confidence threshold.
+        // Lower-confidence candidates remain visible below for the operator to confirm manually.
+        if (count >= 2 && best.confidence >= 80) {
           setNeedsPhotoConfirmation(false);
           setPlateInput(best.plate);
           if (lastAutoSavedPlateRef.current !== best.plate) {
             recordLookup(best.plate);
             lastAutoSavedPlateRef.current = best.plate;
           }
-        } else if (count >= 2 && best.confidence < 55) {
-          setOcrStatus({ phase: "done", message: "車牌候選信心度不足，暫不自動存檔；請靠近車牌或改善光線。" });
+        } else if (count >= 2 && best.confidence < 80) {
+          setOcrStatus({ phase: "done", message: "已保留辨識候選，信心度未達自動加入門檻；請核對下方車牌後手動加入。" });
         }
       } else {
         cameraCandidateStreakRef.current = { plate: "", count: 0 };
