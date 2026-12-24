@@ -87,7 +87,7 @@ export function CameraScanner({ isProcessingOcr, ocrStatus, consecutiveOcrErrors
         return;
       }
       // Downsample before OCR: avoid sending full 1080p/4K frames to Tesseract.
-      const scale = Math.min(1, 1280 / currentVideo.videoWidth, 720 / currentVideo.videoHeight);
+      const scale = Math.min(1, 1024 / currentVideo.videoWidth, 576 / currentVideo.videoHeight);
       const canvas = document.createElement("canvas");
       canvas.width = Math.max(1, Math.round(currentVideo.videoWidth * scale));
       canvas.height = Math.max(1, Math.round(currentVideo.videoHeight * scale));
