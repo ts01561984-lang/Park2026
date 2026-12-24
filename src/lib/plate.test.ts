@@ -19,8 +19,8 @@ describe("Taiwan license plate OCR parsing", () => {
   });
 
   it("repairs common OCR letter-digit confusion by position", () => {
-    const candidates = extractPlateCandidates("ABO1234");
-    expect(candidates.map(item => item.plate)).toContain("AB01234");
+    const candidates = extractPlateCandidates("A8C1234");
+    expect(candidates.map(item => item.plate)).toContain("ABC1234");
   });
 
   it("does not combine fragments across separate lines", () => {
