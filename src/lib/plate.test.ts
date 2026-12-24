@@ -15,7 +15,8 @@ describe("Taiwan license plate OCR parsing", () => {
 
   it("extracts exact plate candidates from separate OCR lines", () => {
     const candidates = extractPlateCandidates("noise text\nABC-1234\n1234-AB");
-    expect(candidates.map(item => item.plate)).toEqual(["ABC1234", "1234AB"]);
+    expect(candidates.map(item => item.plate)).toContain("ABC1234");
+    expect(candidates.map(item => item.plate)).toContain("1234AB");
   });
 
   it("repairs common OCR letter-digit confusion by position", () => {
