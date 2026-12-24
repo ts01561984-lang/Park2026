@@ -97,7 +97,7 @@ export async function runPlateOcrOnCanvas(
   const makeCrop = (sx: number, sy: number, sw: number, sh: number, threshold = false) => {
     // Avoid upscaling every live frame: it adds CPU cost but no real image detail.
     const scale = options.mode === "camera"
-      ? Math.min(1, 1024 / Math.max(sw, sh))
+      ? Math.min(1.15, 1280 / Math.max(sw, sh))
       : Math.min(1.8, 1800 / Math.max(sw, sh));
     const processed = document.createElement("canvas");
     processed.width = Math.max(1, Math.round(sw * scale));
