@@ -92,19 +92,49 @@ export async function runPlateOcrOnCanvas(
   // Scan the entire camera frame. The visual guide was removed, so OCR must
   // not retain the old center-only crop that could miss plates near the edges.
   // Sparse-text mode is more tolerant of plates at different positions.
-  const makeCrop = (sx: number, sy: number, sw: number, sh: number) => {
+  const makeCrop = (sx: number, sy: number, sw: number, sh: number, threshold = false) => {
     const scale = options.mode === "camera"
-      ? Math.min(1.5, 1400 / Math.max(sw, sh))
-      : Math.min(2, 1800 / Math.max(sw, sh));
+      ? Math.min(1.8, 1600 / Math.max(sw, sh))
+      : Math.min(2.2, 2000 / Math.max(sw, sh));
     const processed = document.createElement("canvas");
     processed.width = Math.max(1, Math.round(sw * scale));
     processed.height = Math.max(1, Math.round(sh * scale));
-    const ctx = processed.getContext("2d");
+    const ctx = processed.getContext("2d", { willReadFrequently: threshold });
     if (!ctx) throw new Error("無法建立影像畫布");
     ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = options.mode === "camera" ? "medium" : "high";
-    ctx.filter = "grayscale(1) contrast(1.7)";
+    ctx.imageSmoothingQuality = "high";
+    ctx.filter = "grayscale(1) contrast(1.9) brightness(1.08)";
     ctx.drawImage(canvas, sx, sy, sw, sh, 0, 0, processed.width, processed.height);
+    ctx.filter = "none";
+    if (threshold) {
+      const frame = ctx.getImageData(0, 0, processed.width, processed.height);
+      const histogram = new Uint32Array(256);
+      for (let i = 0; i < frame.data.length; i += 4) {
+        const gray = Math.round((frame.data[i] * 0.299) + (frame.data[i + 1] * 0.587) + (frame.data[i + 2] * 0.114));
+        histogram[gray]++;
+      }
+      const total = processed.width * processed.height;
+      let sum = 0;
+      for (let i = 0; i < 256; i++) sum += i * histogram[i];
+      let sumBackground = 0, weightBackground = 0, bestVariance = -1, cutoff = 145;
+      for (let i = 0; i < 256; i++) {
+        weightBackground += histogram[i];
+        if (!weightBackground) continue;
+        const weightForeground = total - weightBackground;
+        if (!weightForeground) break;
+        sumBackground += i * histogram[i];
+        const meanBackground = sumBackground / weightBackground;
+        const meanForeground = (sum - sumBackground) / weightForeground;
+        const variance = weightBackground * weightForeground * (meanBackground - meanForeground) ** 2;
+        if (variance > bestVariance) { bestVariance = variance; cutoff = i; }
+      }
+      for (let i = 0; i < frame.data.length; i += 4) {
+        const gray = (frame.data[i] * 0.299) + (frame.data[i + 1] * 0.587) + (frame.data[i + 2] * 0.114);
+        const value = gray > cutoff ? 255 : 0;
+        frame.data[i] = value; frame.data[i + 1] = value; frame.data[i + 2] = value;
+      }
+      ctx.putImageData(frame, 0, 0);
+    }
     return processed;
   };
 
@@ -126,19 +156,31 @@ export async function runPlateOcrOnCanvas(
   let chosenCrop = fullFrameCrop;
   let recognized = await recognize(fullFrameCrop, options.mode === "camera" ? 11 : 7);
 
-  // First retry the complete frame in single-line mode. If the plate is too
-  // small to read at full-frame scale, inspect overlapping enlarged regions.
-  if ((recognized.candidates.length === 0 || recognized.confidence < 55)
+  // Weak full-frame results get a second pass with adaptive black/white
+  // thresholding. This helps reflective plates, shadows and uneven lighting.
+  if ((recognized.candidates.length === 0 || recognized.confidence < 65)
     && options.mode === "camera") {
-    options.onStatus?.({ phase: "recognizing", message: "整張畫面不夠清楚，正在放大分區重新辨識…" });
-    const alternate = await recognize(fullFrameCrop, 7);
-    if (alternate.candidates.length > 0
-      && (recognized.candidates.length === 0 || alternate.confidence > recognized.confidence)) {
-      recognized = alternate;
+    options.onStatus?.({ phase: "recognizing", message: "正在強化明暗對比，重新辨識車牌…" });
+    const enhancedCrop = makeCrop(0, 0, canvas.width, canvas.height, true);
+    const enhanced = await recognize(enhancedCrop, 11);
+    if (enhanced.candidates.length > 0
+      && (recognized.candidates.length === 0 || enhanced.confidence > recognized.confidence)) {
+      recognized = enhanced;
+      chosenCrop = enhancedCrop;
+    }
+    if (recognized.candidates.length === 0 || recognized.confidence < 50) {
+      const alternate = await recognize(enhancedCrop, 7);
+      if (alternate.candidates.length > 0
+        && (recognized.candidates.length === 0 || alternate.confidence > recognized.confidence)) {
+        recognized = alternate;
+        chosenCrop = enhancedCrop;
+      }
     }
   }
 
-  if (recognized.candidates.length === 0 && options.mode === "camera") {
+  // Do not stop after a weak guess: enlarge four overlapping areas when
+  // the complete frame has no plate or only a low-confidence candidate.
+  if ((recognized.candidates.length === 0 || recognized.confidence < 65) && options.mode === "camera") {
     const overlapX = Math.round(canvas.width * 0.08);
     const overlapY = Math.round(canvas.height * 0.08);
     const halfW = Math.ceil(canvas.width / 2) + overlapX;
@@ -155,7 +197,15 @@ export async function runPlateOcrOnCanvas(
       const [sx, sy, sw, sh] = regions[index];
       const region = makeCrop(sx, sy, sw, sh);
       options.onStatus?.({ phase: "recognizing", message: `正在放大掃描第 ${index + 1}／4 區域…` });
-      const result = await recognize(region, 11);
+      let result = await recognize(region, 11);
+      if (result.candidates.length === 0 || result.confidence < 55) {
+        const enhancedRegion = makeCrop(sx, sy, sw, sh, true);
+        const enhancedResult = await recognize(enhancedRegion, 11);
+        if (enhancedResult.candidates.length > 0
+          && (result.candidates.length === 0 || enhancedResult.confidence > result.confidence)) {
+          result = enhancedResult;
+        }
+      }
       if (result.candidates.length > 0
         && (best.candidates.length === 0 || result.confidence > best.confidence)) {
         best = result;
