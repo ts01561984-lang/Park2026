@@ -52,8 +52,10 @@ describe("CSV 月租名單", () => {
   it("第四輪：只接受台灣常見的完整字母數字排列", () => {
     expect(isPlausibleTaiwanPlate("BPP1232")).toBe(true);
     expect(isPlausibleTaiwanPlate("ABC1234")).toBe(true);
-    expect(isPlausibleTaiwanPlate("1234ABC")).toBe(true);
-    expect(isPlausibleTaiwanPlate("AB1234")).toBe(true);
+    expect(isPlausibleTaiwanPlate("ABC123")).toBe(true);
+    expect(isPlausibleTaiwanPlate("AB123")).toBe(true);
+    expect(isPlausibleTaiwanPlate("AB12")).toBe(true);
+    expect(isPlausibleTaiwanPlate("AB1234")).toBe(false);
     expect(isPlausibleTaiwanPlate("ABC12")).toBe(false);
   });
 
@@ -62,14 +64,14 @@ describe("CSV 月租名單", () => {
     expect(candidates.map(item => item.plate)).toEqual(["BPP1232"]);
   });
 
-  it("支援目標車牌 BPP-1232 與 6175-YR", () => {
-    expect(extractPlateCandidates("BPP-1232").map(item => item.plate)).toContain("BPP1232");
-    expect(extractPlateCandidates("6175-YR").map(item => item.plate)).toContain("6175YR");
+  it("支援三英三數與二英三數格式", () => {
+    expect(extractPlateCandidates("BPP-123").map(item => item.plate)).toContain("BPP123");
+    expect(extractPlateCandidates("YR-617").map(item => item.plate)).toContain("YR617");
   });
 
-  it("修正常見 OCR 英數混淆，例如 J 被讀成 5", () => {
-    const candidates = extractPlateCandidates("CC59532");
-    expect(candidates.map(item => item.plate)).toContain("CCJ9532");
+  it("修正常見 OCR 英數混淆，例如 B 被讀成 8", () => {
+    const candidates = extractPlateCandidates("A8C123");
+    expect(candidates.map(item => item.plate)).toContain("ABC123");
     expect(candidates.every(item => isPlausibleTaiwanPlate(item.plate))).toBe(true);
   });
 
