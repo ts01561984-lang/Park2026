@@ -88,17 +88,40 @@ function Index() {
         const previous = cameraCandidateStreakRef.current;
         const count = previous.plate === best.plate ? previous.count + 1 : 1;
         cameraCandidateStreakRef.current = { plate: best.plate, count };
-        // Only auto-add after two matching frames and a stronger confidence threshold.
-        // Lower-confidence candidates remain visible below for the operator to confirm manually.
-        if (count >= 2 && best.confidence >= 80) {
-          setNeedsPhotoConfirmation(false);
-          setPlateInput(best.plate);
-          if (lastAutoSavedPlateRef.current !== best.plate) {
-            recordLookup(best.plate);
-            lastAutoSavedPlateRef.current = best.plate;
+        // Treat three matching consecutive camera reads as a stable plate.
+        // Freeze the current frame as the automatic still capture, then run a
+        // dedicated photo-mode OCR pass against that captured image.
+        if (count >= 3) {
+          const captured = document.createElement("canvas");
+          captured.width = canvas.width;
+          captured.height = canvas.height;
+          captured.getContext("2d")?.drawImage(canvas, 0, 0);
+          const finalShot = await runPlateOcrOnCanvas(captured, ocrConfig, {
+            mode: "photo",
+            onStatus: setOcrStatus
+          });
+          const finalBest = finalShot.candidates[0];
+          if (finalBest) {
+            setCandidates(finalShot.candidates);
+            setCrops(finalShot.crops);
+            setRawText(finalShot.rawTextCombined);
+            setAssetSource(finalShot.assetSource);
+            setPlateInput(finalBest.plate);
+            if (finalBest.confidence >= 70) {
+              setNeedsPhotoConfirmation(false);
+              if (lastAutoSavedPlateRef.current !== finalBest.plate) {
+                recordLookup(finalBest.plate);
+                lastAutoSavedPlateRef.current = finalBest.plate;
+              }
+              setOcrStatus({ phase: "done", message: "車牌連續三次辨識一致，已自動拍攝並完成照片 OCR，車牌已加入紀錄。" });
+            } else {
+              setNeedsPhotoConfirmation(true);
+              setOcrStatus({ phase: "done", message: "已自動拍攝並完成照片 OCR，但信心度低於七成；請在下方核對、修改或刪除候選。" });
+            }
+          } else {
+            setOcrStatus({ phase: "done", message: "已自動拍攝穩定車牌畫面，但照片 OCR 未能確認完整車號，請手動核對。" });
           }
-        } else if (count >= 2 && best.confidence < 80) {
-          setOcrStatus({ phase: "done", message: "已保留辨識候選，信心度未達自動加入門檻；請核對下方車牌後手動加入。" });
+          cameraCandidateStreakRef.current = { plate: "", count: 0 };
         }
       } else {
         cameraCandidateStreakRef.current = { plate: "", count: 0 };
