@@ -23,6 +23,7 @@ export function CameraScanner({ isProcessingOcr, ocrStatus, consecutiveOcrErrors
   const [zoomRange, setZoomRange] = useState<{ min: number; max: number; step: number } | null>(null);
   const [torchSupported, setTorchSupported] = useState(false);
   const [torchOn, setTorchOn] = useState(false);
+  const [focusStatus, setFocusStatus] = useState("等待相機自動對焦");
 
   useEffect(() => { captureRef.current = onCaptureFrame; }, [onCaptureFrame]);
 
@@ -31,7 +32,7 @@ export function CameraScanner({ isProcessingOcr, ocrStatus, consecutiveOcrErrors
     timerRef.current = null;
     streamRef.current?.getTracks().forEach(track => track.stop());
     streamRef.current = null;
-    setCameraOn(false); setTorchOn(false);
+    setCameraOn(false); setTorchOn(false); setFocusStatus("等待相機自動對焦");
   };
 
   const startCamera = async () => {
@@ -57,8 +58,17 @@ export function CameraScanner({ isProcessingOcr, ocrStatus, consecutiveOcrErrors
         try { await track.applyConstraints({ advanced: [{ zoom: initialZoom } as any] }); } catch { /* Keep browser-reported zoom value when constraint application is unavailable. */ }
       } else setZoomRange(null);
       setTorchSupported(Boolean(capabilities.torch));
-      try { await track.applyConstraints({ advanced: [{ focusMode: "continuous" } as any] }); }
-      catch { /* Continuous focus is not exposed by every phone/browser. */ }
+      const focusModes = capabilities.focusMode as string[] | undefined;
+      if (focusModes?.includes("continuous")) {
+        try {
+          await track.applyConstraints({ advanced: [{ focusMode: "continuous" } as any] });
+          setFocusStatus("自動連續對焦已啟用");
+        } catch {
+          setFocusStatus("相機已開啟；裝置未允許程式調整對焦");
+        }
+      } else {
+        setFocusStatus("使用相機內建自動對焦（此裝置未提供對焦控制）");
+      }
       // The preview element is rendered after cameraOn changes.
       setCameraOn(true);
     } catch (error) {
@@ -157,7 +167,7 @@ export function CameraScanner({ isProcessingOcr, ocrStatus, consecutiveOcrErrors
       <input type="range" min={zoomRange.min} max={zoomRange.max} step={zoomRange.step} value={zoom} onChange={event => void updateZoom(Number(event.target.value))}/>
     </div>}
     {cameraError && <p className="message-error">{cameraError}</p>}
-    <p className="hint">相機支援時會嘗試連續自動對焦；變焦僅顯示手機瀏覽器實際提供的範圍，不支援時不會強制放大。</p>
+    <p className="hint">對焦狀態：{focusStatus}。相機支援時會要求連續自動對焦；若裝置不提供控制，仍使用相機內建對焦。變焦只使用手機實際提供的範圍。</p>
     <div className="ocr-status"><span className={ocrStatus.phase === "error" ? "status-error" : "status-dot"} /><span>{ocrStatus.message}</span></div>
     {consecutiveOcrErrors >= 2 && <button className="text-button" onClick={onRetryOcr}><RefreshCw size={14}/> 重試 OCR 引擎</button>}
   </section>;
