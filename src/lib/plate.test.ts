@@ -1,42 +1,40 @@
 import { describe, expect, it } from "vitest";
 import { extractPlateCandidates, isPlausibleTaiwanPlate, normalizePlate } from "./plate";
 
-describe("Taiwan license plate OCR parsing", () => {
+describe("Park2026 license plate OCR parsing", () => {
   it("normalizes separators and case", () => {
-    expect(normalizePlate(" ab-1234 ")).toBe("AB1234");
+    expect(normalizePlate(" abc-123 ")).toBe("ABC123");
   });
 
-  it("accepts supported Taiwan plate layouts", () => {
+  it("accepts the four requested plate layouts", () => {
+    expect(isPlausibleTaiwanPlate("ABC123")).toBe(true);
     expect(isPlausibleTaiwanPlate("ABC1234")).toBe(true);
-    expect(isPlausibleTaiwanPlate("1234ABC")).toBe(true);
-    expect(isPlausibleTaiwanPlate("1234A5")).toBe(true);
-    expect(isPlausibleTaiwanPlate("AB123")).toBe(false);
+    expect(isPlausibleTaiwanPlate("AB123")).toBe(true);
+    expect(isPlausibleTaiwanPlate("AB12")).toBe(true);
+    expect(isPlausibleTaiwanPlate("AB1234")).toBe(false);
+    expect(isPlausibleTaiwanPlate("1234ABC")).toBe(false);
   });
 
-  it("extracts exact plate candidates from separate OCR lines", () => {
-    const candidates = extractPlateCandidates("noise text\nABC-1234\n1234-AB");
-    expect(candidates.map(item => item.plate)).toContain("ABC1234");
-    expect(candidates.map(item => item.plate)).toContain("1234AB");
+  it("extracts exact candidates from OCR lines", () => {
+    const candidates = extractPlateCandidates("noise text\nABC-123\nAB-12");
+    expect(candidates.map(item => item.plate)).toContain("ABC123");
+    expect(candidates.map(item => item.plate)).toContain("AB12");
   });
 
-  it("repairs common OCR letter-digit confusion by position", () => {
-    const candidates = extractPlateCandidates("A8C1234");
-    expect(candidates.map(item => item.plate)).toContain("ABC1234");
+  it("repairs B and 8 confusion in a letter position", () => {
+    expect(extractPlateCandidates("A8C123").map(item => item.plate)).toContain("ABC123");
   });
 
-  it("repairs B and 8 confusion only in a letter position", () => {
-    expect(extractPlateCandidates("1234A8").map(item => item.plate)).toContain("1234AB");
-  });
-
-  it("repairs O and 0 confusion only in a digit position", () => {
-    expect(extractPlateCandidates("O234AB").map(item => item.plate)).toContain("0234AB");
+  it("repairs O and D confusion in digit positions", () => {
+    expect(extractPlateCandidates("ABO12").map(item => item.plate)).toContain("AB012");
+    expect(extractPlateCandidates("ABD23").map(item => item.plate)).toContain("AB023");
   });
 
   it("does not extract a plate embedded in a longer alphanumeric string", () => {
-    expect(extractPlateCandidates("ABC1234XYZ")).toEqual([]);
+    expect(extractPlateCandidates("ABC123XYZ")).toEqual([]);
   });
 
   it("does not combine fragments across separate lines", () => {
-    expect(extractPlateCandidates("ABC\n1234")).toEqual([]);
+    expect(extractPlateCandidates("ABC\n123")).toEqual([]);
   });
 });
