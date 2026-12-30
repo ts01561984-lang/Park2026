@@ -22,11 +22,10 @@ const DIGIT_FIXES: Record<string, string[]> = {
 function correctedVariants(raw: string): string[] {
   const value = normalizePlate(raw);
   const layouts: Array<{ letters: number[]; digits: number[] }> = [
-    { letters: [0, 1], digits: [2, 3, 4, 5] },
-    { letters: [0, 1, 2], digits: [3, 4, 5, 6] },
-    { letters: [4, 5], digits: [0, 1, 2, 3] },
-    { letters: [4, 5, 6], digits: [0, 1, 2, 3] },
-    { letters: [4], digits: [0, 1, 2, 3, 5] }
+    { letters: [0, 1], digits: [2, 3] },
+    { letters: [0, 1], digits: [2, 3, 4] },
+    { letters: [0, 1, 2], digits: [3, 4, 5] },
+    { letters: [0, 1, 2], digits: [3, 4, 5, 6] }
   ];
   const output: string[] = [];
   for (const layout of layouts) {
