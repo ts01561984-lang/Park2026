@@ -4,10 +4,10 @@ export function normalizePlate(value: string): string {
   return value.toUpperCase().replace(/[\s\-_.:：]/g, "").replace(/[^A-Z0-9]/g, "");
 }
 
-/** Supported layouts include 2–3 letters plus 4 digits, 4 digits plus 2–3 letters, and 4 digits plus a letter-digit suffix. */
+/** Supported layouts requested for Park2026: 3 letters + 3/4 digits, or 2 letters + 2/3 digits. */
 export function isPlausibleTaiwanPlate(value: string): boolean {
   const plate = normalizePlate(value);
-  return /^[A-Z]{2,3}\d{4}$/.test(plate) || /^\d{4}[A-Z]{2,3}$/.test(plate) || /^\d{4}[A-Z]\d$/.test(plate);
+  return /^(?:[A-Z]{3}\d{3}|[A-Z]{3}\d{4}|[A-Z]{2}\d{3}|[A-Z]{2}\d{2})$/.test(plate);
 }
 
 const LETTER_FIXES: Record<string, string[]> = {
@@ -65,10 +65,10 @@ export function extractPlateCandidates(text: string): OcrPlateCandidate[] {
       candidates.push({ plate: normalized, confidence: 0, sourceText: sourceText.trim() });
     }
   };
-  const exactPattern = /(?:^|[^A-Z0-9])((?:[A-Z]{2,3}[\s-]?\d{4})|(?:\d{4}[\s-]?[A-Z]{2,3})|(?:\d{4}[\s-]?[A-Z]\d))(?![A-Z0-9])/g;
+  const exactPattern = /(?:^|[^A-Z0-9])((?:[A-Z]{3}[\s-]?\d{3,4})|(?:[A-Z]{2}[\s-]?\d{2,3}))(?![A-Z0-9])/g;
   // The tolerant pattern is used only to repair characters by their expected
   // position; it never joins separate OCR lines or arbitrary distant text.
-  const tolerantPattern = /(?:^|[^A-Z0-9])([A-Z0-9](?:[\s-]?[A-Z0-9]){5,6})(?![A-Z0-9])/g;
+  const tolerantPattern = /(?:^|[^A-Z0-9])([A-Z0-9](?:[\s-]?[A-Z0-9]){3,6})(?![A-Z0-9])/g;
   for (const line of text.toUpperCase().split(/\r?\n/)) {
     exactPattern.lastIndex = 0;
     let match: RegExpExecArray | null;
